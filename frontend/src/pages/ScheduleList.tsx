@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { deleteSchedule, fetchSchedules } from '../api/schedules';
 import { ServiceSchedule } from '../types';
+import ConfirmModal from '../components/ConfirmModal';
+import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
 
 const MONTHS = [
@@ -139,6 +141,8 @@ function getVisibleSortedSchedules<T extends ScheduleDateLike>(schedules: T[]) {
 export default function ScheduleList() {
   const [schedules, setSchedules] = useState<ServiceSchedule[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
 
   const visibleSchedules = getVisibleSortedSchedules(schedules);
 
@@ -148,29 +152,31 @@ export default function ScheduleList() {
 
   async function loadSchedules() {
     setLoading(true);
+    setError(false);
     try {
       const data = await fetchSchedules();
       setSchedules(data);
     } catch {
-      toast.error('Failed to load schedules');
+      setError(true);
     } finally {
       setLoading(false);
     }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Delete this schedule?')) return;
+
 
     try {
       await deleteSchedule(id);
       toast.success('Schedule deleted');
+      setDeleteTarget(null);
       loadSchedules();
     } catch {
       toast.error('Failed to delete schedule');
     }
   }
 
-  if (loading) return <LoadingSpinner label="Loading schedules..." />;
+
 
   return (
     <div className="flex flex-col gap-5">
@@ -185,7 +191,7 @@ export default function ScheduleList() {
         </Link>
       </div>
 
-      {visibleSchedules.length === 0 ? (
+      {loading ? <LoadingSpinner label="Loading schedules..." /> : error ? <LoadError message="Schedules could not be loaded" onRetry={loadSchedules} /> : visibleSchedules.length === 0 ? (
         <Link
           to="/schedules/add"
           className="card block text-center py-10 hover:shadow-md transition-shadow"
@@ -197,7 +203,7 @@ export default function ScheduleList() {
         <div className="grid gap-3">
           {visibleSchedules.map(schedule => (
             <div key={schedule.id} className="card flex items-center justify-between gap-3 flex-wrap">
-              <Link to={`/schedules/${schedule.id}`} className="flex-1">
+              <Link to={`/schedules/${schedule.id}`} className="flex-1 min-w-0 basis-full sm:basis-0">
                 <h2 className="font-bold text-primary text-lg">{schedule.title}</h2>
                 <p className="text-sm text-gray-500">
                   {MONTHS[schedule.schedule_month]} {schedule.schedule_year}
@@ -207,7 +213,7 @@ export default function ScheduleList() {
                 </p>
               </Link>
 
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Link to={`/schedules/${schedule.id}/edit`} className="btn-secondary text-xs">
                   Edit
                 </Link>
@@ -217,8 +223,8 @@ export default function ScheduleList() {
                 </Link>
 
                 <button
-                  onClick={() => handleDelete(schedule.id)}
-                  className="btn-danger text-xs"
+                  onClick={() => setDeleteTarget(schedule)}
+                  className="btn-delete-small"
                 >
                   Delete
                 </button>
@@ -227,6 +233,7 @@ export default function ScheduleList() {
           ))}
         </div>
       )}
+      {deleteTarget && <ConfirmModal title="Delete schedule" message={`Delete "${deleteTarget.title}"? This cannot be undone.`} confirmLabel="Delete" danger onCancel={() => setDeleteTarget(null)} onConfirm={() => handleDelete(deleteTarget.id)} />}
     </div>
   );
 }

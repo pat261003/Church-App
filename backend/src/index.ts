@@ -7,6 +7,7 @@ import songsRouter from './routes/songs';
 import { errorHandler } from './middleware/errorHandler';
 import lineupsRouter from './routes/lineups';
 import schedulesRouter from './routes/schedules';
+import offlineRouter from './routes/offline';
 dotenv.config();
 
 const app = express();
@@ -57,6 +58,7 @@ app.use('/api/attendance', attendanceRouter);
 app.use('/api/songs', songsRouter);
 app.use('/api/lineups', lineupsRouter);
 app.use('/api/schedules', schedulesRouter);
+app.use('/api/offline', offlineRouter);
 
 // 404
 app.use((_req, res) => {

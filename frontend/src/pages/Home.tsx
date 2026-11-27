@@ -525,6 +525,7 @@ function HomeAccordionSection({
     <div className="w-full max-w-4xl card overflow-hidden">
       <button
         type="button"
+        aria-expanded={open}
         onClick={onToggle}
         className="w-full text-left flex items-center justify-between gap-3"
       >
@@ -640,9 +641,9 @@ export default function Home() {
   }, [lastSundayDate, currentSundayDate]);
 
   return (
-  <div className="w-full flex flex-col items-center gap-6 sm:gap-8 py-4 sm:py-6 px-3 sm:px-5 lg:px-8 overflow-x-hidden">
+  <div className="home-layout w-full flex flex-col items-center gap-6 sm:gap-8 py-4 sm:py-6 px-3 sm:px-5 lg:px-8 overflow-x-hidden">
      <div className="w-full grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
-      <section className="relative w-full overflow-hidden rounded-3xl border border-church-border shadow-xl min-h-[360px] sm:min-h-[430px] xl:min-h-[620px] flex items-end">
+      <section className="home-hero relative w-full overflow-hidden rounded-3xl border border-church-border min-h-[360px] sm:min-h-[430px] xl:min-h-[500px] flex items-end">
         <div
           className="absolute inset-0 bg-cover bg-center xl:bg-center"
           style={{
@@ -660,9 +661,7 @@ export default function Home() {
               className="h-20 w-20 sm:h-24 sm:w-24 mb-4 rounded-full shadow-lg bg-white object-cover border-4 border-white/80"
             />
 
-            <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.25em] text-white/80">
-              Welcome to our church
-            </p>
+
 
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold mt-3 leading-tight">
               Full Gospel Faith Temple Inc.

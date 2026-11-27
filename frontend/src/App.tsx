@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { useEffect } from 'react';
 import Navbar from './components/Navbar';
+import OfflineStatus from './components/OfflineStatus';
 import Home from './pages/Home';
 import Attendance from './pages/Attendance';
 import AttendanceDashboard from './pages/AttendanceDashboard';
@@ -30,15 +31,17 @@ function AppContent() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <Navbar />
 
-      <main
+      <main id="main-content" tabIndex={-1}
         className={
           isFullWidthPage
-            ? 'flex-1 w-full px-0 py-0 pb-28 md:pb-6'
-            : 'flex-1 max-w-5xl mx-auto w-full px-3 sm:px-4 py-4 sm:py-6 pb-28 md:pb-6'
+            ? 'app-main app-main--wide'
+            : 'app-main'
         }
       >
+        <OfflineStatus />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/attendance" element={<Attendance />} />

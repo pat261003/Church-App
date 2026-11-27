@@ -1006,7 +1006,7 @@ export default function Wheel() {
                             });
                           }}
                           placeholder={`Juan Dela Cruz\nMaria Santos\n1\n2\n3`}
-                          className="input-field min-h-[180px] xl:min-h-[260px] text-sm"
+                          className="resize-none input-field min-h-[180px] xl:min-h-[260px] text-sm"
                         />
 
                         <div className="rounded-xl bg-primary-light p-3">

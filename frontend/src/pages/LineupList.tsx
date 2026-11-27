@@ -3,12 +3,16 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { deleteLineup, fetchLineups } from '../api/lineups';
 import { ServiceLineup } from '../types';
+import ConfirmModal from '../components/ConfirmModal';
+import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { formatDatePH } from '../utils/csv';
 
 export default function LineupList() {
   const [lineups, setLineups] = useState<ServiceLineup[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
 
   useEffect(() => {
     loadLineups();
@@ -16,29 +20,31 @@ export default function LineupList() {
 
   async function loadLineups() {
     setLoading(true);
+    setError(false);
     try {
       const data = await fetchLineups();
       setLineups(data);
     } catch {
-      toast.error('Failed to load lineups');
+      setError(true);
     } finally {
       setLoading(false);
     }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Delete this lineup?')) return;
+
 
     try {
       await deleteLineup(id);
       toast.success('Lineup deleted');
+      setDeleteTarget(null);
       loadLineups();
     } catch {
       toast.error('Failed to delete lineup');
     }
   }
 
-  if (loading) return <LoadingSpinner label="Loading lineups..." />;
+
 
   return (
     <div className="flex flex-col gap-5">
@@ -48,15 +54,15 @@ export default function LineupList() {
           <p className="text-sm text-gray-500">Prepare songs for each service.</p>
         </div>
 
-        <Link to="/lineups/add" className="btn-primary">
+        <Link to="/lineups/add" className="library-online-action btn-primary">
           + New Lineup
         </Link>
       </div>
 
-      {lineups.length === 0 ? (
+      {loading ? <LoadingSpinner label="Loading lineups..." /> : error ? <LoadError message="Lineups could not be loaded" onRetry={loadLineups} /> : lineups.length === 0 ? (
         <div className="card text-center py-10">
           <p className="text-gray-500 mb-4">No lineups yet.</p>
-          <Link to="/lineups/add" className="btn-primary">
+          <Link to="/lineups/add" className="library-online-action btn-primary">
             Create First Lineup
           </Link>
         </div>
@@ -64,7 +70,7 @@ export default function LineupList() {
         <div className="grid gap-3">
           {lineups.map(lineup => (
             <div key={lineup.id} className="card flex items-center justify-between gap-3 flex-wrap">
-              <Link to={`/lineups/${lineup.id}`} className="flex-1">
+              <Link to={`/lineups/${lineup.id}`} className="flex-1 min-w-0 basis-full sm:basis-0">
                 <h2 className="font-bold text-primary text-lg">{lineup.title}</h2>
                 <p className="text-sm text-gray-500">
                   {formatDatePH(lineup.service_date)} · Song Leader: {lineup.song_leader}
@@ -74,13 +80,13 @@ export default function LineupList() {
                 </p>
               </Link>
 
-              <div className="flex gap-2">
-                <Link to={`/lineups/${lineup.id}/edit`} className="btn-secondary text-xs">
+              <div className="flex flex-wrap gap-2">
+                <Link to={`/lineups/${lineup.id}/edit`} className="library-online-action btn-secondary text-xs">
                   Edit
                 </Link>
                 <button
-                  onClick={() => handleDelete(lineup.id)}
-                  className="btn-danger text-xs"
+                  onClick={() => setDeleteTarget(lineup)}
+                  className="library-online-action btn-delete-small"
                 >
                   Delete
                 </button>
@@ -89,6 +95,7 @@ export default function LineupList() {
           ))}
         </div>
       )}
+      {deleteTarget && <ConfirmModal title="Delete lineup" message={`Delete "${deleteTarget.title}"? This cannot be undone.`} confirmLabel="Delete" danger onCancel={() => setDeleteTarget(null)} onConfirm={() => handleDelete(deleteTarget.id)} />}
     </div>
   );
 }

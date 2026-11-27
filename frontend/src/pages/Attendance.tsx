@@ -363,7 +363,7 @@ export default function Attendance() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="card attendance-bordered-card">
+      <form noValidate onSubmit={handleSubmit} className="card attendance-bordered-card">
         <h2 className="font-semibold text-primary mb-4">Register Attendee</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

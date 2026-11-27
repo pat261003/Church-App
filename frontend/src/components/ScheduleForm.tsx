@@ -631,7 +631,7 @@ export default function ScheduleForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5 pb-36 sm:pb-32 md:pb-10">
+    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5 pb-6">
       <div className="card flex flex-col gap-3">
         <h2 className="font-semibold text-primary">Schedule Info</h2>
 
@@ -686,7 +686,7 @@ export default function ScheduleForm({
             value={notes}
             onChange={e => setNotes(e.target.value)}
             rows={3}
-            className="input-field resize-y text-base sm:text-sm"
+            className="resize-none input-field text-base sm:text-sm"
             placeholder="Optional notes for the whole schedule..."
           />
         </div>
@@ -779,7 +779,7 @@ export default function ScheduleForm({
                       <textarea
                         value={pasteTextByDate[dateKey] || ''}
                         onChange={e => updatePasteText(dateKey, e.target.value)}
-                        className="input-field min-h-52 font-mono text-base sm:text-sm resize-y bg-white leading-7"
+                        className="resize-none input-field min-h-52 font-mono text-base sm:text-sm bg-white leading-7"
                         placeholder={`Example:
 
 Master of Ceremony: Bro. Juan
@@ -796,7 +796,7 @@ Closing Prayer: Bro. Chris
 ${lastSunday ? 'Communion Officiator: Ptr. Manny\nAssistants: Bro. Juan, Bro. Carlo\n' : ''}Activity of the Day: Prayer for birthday and anniversary celebrants`}
                       />
 
-                      <div className="sticky bottom-24 sm:static bg-primary-light pt-2 flex gap-2 flex-col sm:flex-row">
+                      <div className="bg-primary-light pt-2 flex gap-2 flex-col sm:flex-row">
                         <button
                           type="button"
                           onClick={() => handleAutoFillFromPaste(dateIndex)}
@@ -885,7 +885,7 @@ ${lastSunday ? 'Communion Officiator: Ptr. Manny\nAssistants: Bro. Juan, Bro. Ca
                         value={dateItem.activity || ''}
                         onChange={e => updateActivity(dateIndex, e.target.value)}
                         rows={3}
-                        className="input-field text-base sm:text-sm resize-y bg-white"
+                        className="resize-none input-field text-base sm:text-sm bg-white"
                         placeholder="Optional. Example: prayer for birthday/anniversary, Bible study, reminders. If none, just leave blank."
                       />
                     </div>
@@ -897,7 +897,7 @@ ${lastSunday ? 'Communion Officiator: Ptr. Manny\nAssistants: Bro. Juan, Bro. Ca
         })}
       </div>
 
-      <div className="sticky bottom-24 md:bottom-4 z-40 bg-white/95 backdrop-blur border border-church-border shadow-lg rounded-2xl p-3 flex gap-3 flex-col sm:flex-row">
+      <div className="form-actions">
         <button type="submit" disabled={submitting} className="btn-primary flex-1 py-3">
           {submitting ? 'Saving...' : submitLabel}
         </button>

@@ -50,15 +50,15 @@ export default function AddSong() {
     <div className="max-w-2xl mx-auto">
       <h1 className="text-2xl font-bold text-church-navy mb-6">Add New Song</h1>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
         {/* Song info */}
         <div className="card flex flex-col gap-3">
           <h2 className="font-semibold text-primary">Song Info</h2>
           <div>
-            <label className="text-sm font-medium text-gray-600 mb-1 block">
+            <label htmlFor="song-title" className="text-sm font-medium text-gray-600 mb-1 block">
               Title <span className="text-red-500">*</span>
             </label>
-            <input
+            <input id="song-title"
               value={title}
               onChange={e => setTitle(e.target.value)}
               placeholder="e.g. Amazing Grace"
@@ -66,12 +66,12 @@ export default function AddSong() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
             <div>
-              <label className="text-sm font-medium text-gray-600 mb-1 block">
+              <label htmlFor="song-key" className="text-sm font-medium text-gray-600 mb-1 block">
                 Key <span className="text-red-500">*</span>
               </label>
-              <select
+            <select id="song-key"
                 value={originalKey}
                 onChange={e => setOriginalKey(e.target.value)}
                 className="input-field"
@@ -81,8 +81,8 @@ export default function AddSong() {
             </div>
 
             <div>
-              <label className="text-sm font-medium text-gray-600 mb-1 block">Artist / Source</label>
-              <input
+              <label htmlFor="song-artist" className="text-sm font-medium text-gray-600 mb-1 block">Artist / Source</label>
+            <input id="song-artist"
                 value={artist}
                 onChange={e => setArtist(e.target.value)}
                 placeholder="Optional"
@@ -92,10 +92,10 @@ export default function AddSong() {
           </div>
 
           <div>
-            <label className="text-sm font-medium text-gray-600 mb-1 block">
+            <label htmlFor="song-tags" className="text-sm font-medium text-gray-600 mb-1 block">
               Tags <span className="text-xs text-gray-400">(comma-separated)</span>
             </label>
-            <input
+            <input id="song-tags"
               value={tags}
               onChange={e => setTags(e.target.value)}
               placeholder="e.g. Worship, Hymn, Fast"

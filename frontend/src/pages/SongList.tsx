@@ -1,53 +1,39 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { fetchSongs, searchSongs, deleteSong } from '../api/songs';
 import { Song } from '../types';
 import ConfirmModal from '../components/ConfirmModal';
+import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
 
 export default function SongList() {
   const [songs, setSongs] = useState<Song[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [composing, setComposing] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const [deleteTarget, setDeleteTarget] = useState<Song | null>(null);
 
   useEffect(() => {
-    loadSongs();
-  }, []);
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (search.trim()) handleSearch();
-      else loadSongs();
-    }, 350);
-    return () => clearTimeout(t);
-  }, [search]);
-
-  async function loadSongs() {
+    if (composing) return;
+    let stale = false;
     setLoading(true);
-    try {
-      const data = await fetchSongs();
-      setSongs(data);
-    } catch {
-      toast.error('Failed to load songs');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleSearch() {
-    setSearching(true);
-    try {
-      const data = await searchSongs(search);
-      setSongs(data);
-    } catch {
-      toast.error('Search failed');
-    } finally {
-      setSearching(false);
-    }
-  }
+    setError('');
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await (search.trim() ? searchSongs(search.trim()) : fetchSongs());
+        if (!stale) setSongs(data);
+      } catch {
+        if (!stale) setError('Songs could not be loaded');
+      } finally {
+        if (!stale) setLoading(false);
+      }
+    }, search ? 300 : 0);
+    return () => { stale = true; window.clearTimeout(timer); };
+  }, [search, retry, composing]);
 
   async function handleDelete() {
     if (!deleteTarget) return;
@@ -55,44 +41,47 @@ export default function SongList() {
       await deleteSong(deleteTarget.id);
       setSongs(prev => prev.filter(s => s.id !== deleteTarget.id));
       toast.success(`"${deleteTarget.title}" deleted`);
+      setDeleteTarget(null);
     } catch {
       toast.error('Failed to delete song');
-    } finally {
-      setDeleteTarget(null);
     }
   }
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="text-2xl font-bold text-church-navy">Song Library</h1>
-        <Link to="/songs/add" className="btn-primary text-sm">+ Add Song</Link>
+        <div><h1 className="text-2xl font-bold text-church-navy">Song Library</h1><p className="text-sm text-gray-500 mt-1">Lyrics, chords, and keys for every service.</p></div>
+        <Link to="/songs/add" className="library-online-action btn-primary text-sm">+ Add Song</Link>
       </div>
 
-      <input
+      <div className="search-field"><input
+        ref={input}
+        type="search" aria-label="Search songs"
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
         value={search}
         onChange={e => setSearch(e.target.value)}
         placeholder="Search by title, artist, or tag..."
         className="input-field-2"
-      />
+      />{search && <button type="button" aria-label="Clear search" onClick={() => { setSearch(''); input.current?.focus(); }}>Clear</button>}</div>
 
-      {loading || searching ? (
-        <LoadingSpinner label={searching ? 'Searching...' : 'Loading songs...'} />
-      ) : songs.length === 0 ? (
-        <div className="text-center py-16 text-gray-400">
-          <p className="text-4xl mb-2">🎵</p>
+      {loading ? (
+        <LoadingSpinner label={search ? 'Searching songs...' : 'Loading songs...'} />
+      ) : error ? <LoadError message={error} onRetry={() => setRetry(value => value + 1)} /> : songs.length === 0 ? (
+        <div className="card text-center py-16 text-gray-500">
+          <h2 className="text-lg font-semibold mb-2 text-primary">{search ? 'Try another search' : 'Build your song library'}</h2>
           <p className="mb-4">{search ? 'No songs found.' : 'No songs added yet.'}</p>
-          {!search && <Link to="/songs/add" className="btn-primary text-sm">Add First Song</Link>}
+          {!search && <Link to="/songs/add" className="library-online-action btn-primary text-sm">Add First Song</Link>}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="library-grid">
           {songs.map(s => (
-            <div key={s.id} className="card hover:shadow-md transition-shadow">
+            <div key={s.id} className="card library-card">
               <div className="flex flex-col gap-3">
                 <div className="min-w-0">
                   <Link
                     to={`/songs/${s.id}`}
-                    className="font-bold text-church-navy hover:text-primary transition-colors truncate block text-base"
+                    className="font-bold text-church-navy hover:text-primary transition-colors break-words block text-lg"
                   >
                     {s.title}
                   </Link>
@@ -119,7 +108,7 @@ export default function SongList() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-church-border">
+                <div className="library-actions flex items-center justify-between gap-2 flex-wrap pt-3 border-t border-church-border">
                   <Link
                     to={`/songs/${s.id}`}
                     className="text-xs font-bold text-primary hover:underline"
@@ -130,7 +119,7 @@ export default function SongList() {
                   <div className="flex gap-2 flex-wrap">
                     <Link
                       to={`/songs/${s.id}/edit`}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-full border border-church-border px-3 py-1.5 text-xs font-bold text-primary transition-all duration-200 hover:bg-primary hover:text-white hover:shadow-sm active:scale-95 bg-[rgb(var(--color-surface))]"
+                      className="library-online-action btn-edit-small"
                     >
                       <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path
@@ -146,7 +135,7 @@ export default function SongList() {
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(s)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-full border border-red-200 px-3 py-1.5 text-xs font-bold text-red-600 transition-all duration-200 hover:bg-red-500 hover:text-white hover:border-red-500 hover:shadow-sm active:scale-95 bg-[rgb(var(--color-surface))]"
+                      className="library-online-action btn-delete-small"
                     >
                       <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path

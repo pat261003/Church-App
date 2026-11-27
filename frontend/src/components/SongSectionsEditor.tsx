@@ -736,7 +736,7 @@ function SortableSection({
           <textarea
             value={section.content}
             onChange={e => updateSectionContent(index, e.target.value)}
-            className="input-field min-h-[45vh] sm:min-h-44 font-mono text-[16px] sm:text-sm resize-y leading-7 p-3 border border-slate-300"
+            className="resize-none input-field min-h-[45vh] sm:min-h-44 font-mono text-[16px] sm:text-sm leading-7 p-3 border border-slate-300"
             spellCheck={false}
             autoCapitalize="off"
             autoCorrect="off"
@@ -1023,7 +1023,7 @@ export default function SongSectionsEditor({
                 <textarea
                   value={fullSongText}
                   onChange={e => setFullSongText(e.target.value)}
-                  className="input-field min-h-[62vh] sm:min-h-72 font-mono text-[16px] sm:text-sm resize-y bg-white leading-7 p-3 border border-slate-300"
+                  className="resize-none input-field min-h-[62vh] sm:min-h-72 font-mono text-[16px] sm:text-sm bg-white leading-7 p-3 border border-slate-300"
                   spellCheck={false}
                   autoCapitalize="off"
                   autoCorrect="off"

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 /*import PaletteToggle from './PaletteToggle';*/
 
@@ -115,150 +115,41 @@ function NavIcon({ name, active }: { name: IconName; active: boolean }) {
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const { pathname } = useLocation();
-
   const quickLinks = links.filter(link => link.quick);
-
-  function isActive(to: string) {
-    if (to === '/') return pathname === '/';
-    return pathname.startsWith(to);
-  }
-
-  return (
-    <>
-      <nav className="no-print bg-primary shadow-md sticky top-0 z-50">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 flex items-center justify-between h-16">
-          {/* Logo + Title */}
-          <Link
-            to="/"
-            className="flex items-center gap-2 min-w-0"
-            onClick={() => setOpen(false)}
-          >
-            <img
-              src="/logo.jpg"
-              alt="FGFT Logo"
-              className="h-10 w-10 rounded-full object-cover bg-white shrink-0 ring-2 ring-white/70"
-            />
-
-            <div className="min-w-0">
-              <span className="text-white font-bold text-sm sm:text-base leading-tight block truncate max-w-[150px] sm:max-w-none">
-                FGFT Church App
-              </span>
-              <span className="text-white/80 text-[11px] hidden sm:block">
-                Attendance • Lyrics • Lineup
-              </span>
-            </div>
-          </Link>
-
-          {/* Desktop nav + palette toggle */}
-          <div className="hidden md:flex items-center gap-2">
-            <div className="flex items-center gap-1">
-              {links.map(l => (
-                <Link
-                  key={l.to}
-                  to={l.to}
-                  className={`px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
-                    isActive(l.to)
-                      ? 'bg-[rgb(var(--color-surface))] text-primary shadow-sm'
-                      : 'text-white hover:bg-primary-dark'
-                  }`}
-                >
-                  {l.label}
-                </Link>
-              ))}
-            </div>
-
-           {/* <PaletteToggle /> */}
-          </div>
-
-          {/* Mobile palette toggle + hamburger */}
-          <div className="md:hidden flex items-center gap-2">
-           {/* <PaletteToggle /> */}
-
-            <button
-              className="text-white p-2 rounded-lg hover:bg-primary-dark transition-colors"
-              onClick={() => setOpen(!open)}
-              aria-label="Toggle menu"
-            >
-              <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                {open ? (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                ) : (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 6h16M4 12h16M4 18h16"
-                  />
-                )}
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile dropdown menu */}
-        {open && (
-          <div className="md:hidden bg-primary-dark px-3 pb-3 border-t border-white/10">
-            <div className="grid grid-cols-2 gap-2 pt-3">
-              {links.map(l => (
-                <Link
-                  key={l.to}
-                  to={l.to}
-                  onClick={() => setOpen(false)}
-                  className={`px-3 py-3 rounded-xl text-sm font-semibold text-center transition-colors ${
-                    isActive(l.to)
-                      ? 'bg-[rgb(var(--color-surface))] text-primary shadow-sm'
-                      : 'bg-primary text-white hover:bg-white/10'
-                  }`}
-                >
-                  {l.label}
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-      </nav>
-
-      {/* Improved mobile bottom quick navigation */}
-      <div className="no-print md:hidden fixed bottom-3 left-3 right-3 z-50">
-        <div
-          className="backdrop-blur border border-church-border rounded-2xl shadow-lg px-2 py-2"
-          style={{ backgroundColor: 'rgb(var(--color-surface) / 0.95)' }}
-        >
-          <div className="grid grid-cols-5 gap-1">
-            {quickLinks.map(l => {
-              const active = isActive(l.to);
-
-              return (
-                <Link
-                  key={l.to}
-                  to={l.to}
-                  onClick={() => setOpen(false)}
-                  className={`flex flex-col items-center justify-center gap-1 rounded-xl py-2 transition-all ${
-                    active
-                      ? 'bg-primary text-white shadow-sm scale-[1.02]'
-                      : 'text-gray-500 hover:bg-primary-light hover:text-primary'
-                  }`}
-                >
-                  <NavIcon name={l.icon} active={active} />
-                  <span
-                    className={`text-[10px] font-bold leading-none ${
-                      active ? 'text-white' : 'text-gray-500'
-                    }`}
-                  >
-                    {l.shortLabel}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
+  const isActive = (to: string) => to === '/' ? pathname === '/' : pathname.startsWith(to);
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setOpen(false); toggle.current?.focus(); }
+    };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [open]);
+  return <>
+    <header className="app-header no-print">
+      <div className="app-header-inner">
+        <Link to="/" className="brand flex items-center gap-3 min-w-0" onClick={() => setOpen(false)}>
+          <img src="/logo.jpg" alt="" width={40} height={40} className="h-10 w-10 rounded-full object-cover shrink-0" />
+          <div className="min-w-0"><span className="block font-bold text-sm sm:text-base text-white">FGFT Church App</span><span className="block text-xs text-white/80">Attendance · Worship · Service</span></div>
+        </Link>
+        <nav className="desktop-links" aria-label="Main navigation">
+          {links.map(link => <Link key={link.to} to={link.to} className="nav-link" aria-current={isActive(link.to) ? 'page' : undefined}>{link.label}</Link>)}
+        </nav>
+        <button ref={toggle} type="button" className="mobile-toggle rounded-lg p-2 text-white hover:bg-white/10" onClick={() => setOpen(value => !value)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={open ? 'M6 6l12 12M6 18L18 6' : 'M4 6h16M4 12h16M4 18h16'} /></svg>
+        </button>
       </div>
-    </>
-  );
+      {open && <nav id="mobile-menu" className="mobile-menu" aria-label="All sections"><div className="grid grid-cols-2 gap-2">
+        {links.map(link => <Link key={link.to} to={link.to} onClick={() => setOpen(false)} className="nav-link" aria-current={isActive(link.to) ? 'page' : undefined}>{link.label}</Link>)}
+      </div></nav>}
+    </header>
+    <nav className="mobile-nav no-print" aria-label="Quick navigation"><div className="mobile-nav-grid">
+      {quickLinks.map(link => <Link key={link.to} to={link.to} className="mobile-nav-link" onClick={() => setOpen(false)} aria-label={link.label} aria-current={isActive(link.to) ? 'page' : undefined}>
+        <NavIcon name={link.icon} active={isActive(link.to)} /><span>{link.shortLabel}</span>
+      </Link>)}
+    </div></nav>
+  </>;
 }

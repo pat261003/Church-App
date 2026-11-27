@@ -267,7 +267,7 @@ function FloatingAutoScrollControls({
 
   return (
     <div
-      className="no-print fixed right-4 bottom-24 md:bottom-6 z-[60]"
+      className="no-print floating-scroll-controls"
       onTouchStart={e => e.stopPropagation()}
       onTouchEnd={e => e.stopPropagation()}
       onClick={e => e.stopPropagation()}
@@ -549,7 +549,7 @@ export default function SongDetail() {
                 {fromLineup ? '← Back to lineup' : '← Back to songs'}
               </button>
 
-              <Link to={`/songs/${id}/edit`} className="btn-secondary text-xs">
+              <Link to={`/songs/${id}/edit`} className="library-online-action btn-secondary text-xs">
                 Edit
               </Link>
 
@@ -557,7 +557,7 @@ export default function SongDetail() {
                 Print
               </button>
 
-              <a href={getSongDocxExportUrl(id!)} download className="btn-secondary text-xs">
+              <a href={getSongDocxExportUrl(id!)} download className="library-online-action btn-secondary text-xs">
                 Export DOCX
               </a>
             </div>

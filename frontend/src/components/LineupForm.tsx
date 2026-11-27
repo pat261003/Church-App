@@ -67,6 +67,19 @@ function getSongTitle(songId: string, songs: Song[]) {
   return found?.title || 'No song selected';
 }
 
+function ReorderButton({ direction, label, disabled, onClick }: {
+  direction: 'up' | 'down';
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="btn-secondary text-xs px-3" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+      Move {direction}
+    </button>
+  );
+}
+
 function formatLocalDate(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -157,10 +170,12 @@ function SortableReorderSong({
   song,
   songIndex,
   songs,
+  onMove,
 }: {
   song: SortableLineupSong;
   songIndex: number;
   songs: Song[];
+  onMove: (direction: 'up' | 'down') => void;
 }) {
   const {
     attributes,
@@ -187,15 +202,15 @@ function SortableReorderSong({
       }`}
     >
       <div className="flex items-center gap-3">
-        <button
-          type="button"
+        <div
           {...attributes}
           {...listeners}
-          className="cursor-grab active:cursor-grabbing px-3 py-3 rounded-lg bg-church-lightblue text-primary font-bold shrink-0 touch-none"
-          title="Hold and drag to reorder"
+          className="flex h-11 w-11 shrink-0 cursor-grab items-center justify-center rounded-lg bg-church-lightblue text-primary active:cursor-grabbing touch-none"
+          aria-label={'Drag to reorder song ' + (songIndex + 1) + '. Use Move up or Move down as an alternative.'}
+          title="Drag to reorder"
         >
-          ☰
-        </button>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </div>
 
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-bold text-primary uppercase tracking-wide">
@@ -215,6 +230,10 @@ function SortableReorderSong({
           )}
         </div>
       </div>
+      <div className="mt-3 flex justify-end gap-2">
+        <ReorderButton direction="up" label={'Move song ' + (songIndex + 1) + ' up'} disabled={songIndex === 0} onClick={() => onMove('up')} />
+        <ReorderButton direction="down" label={'Move song ' + (songIndex + 1) + ' down'} disabled={songIndex === songs.length - 1} onClick={() => onMove('down')} />
+      </div>
     </div>
   );
 }
@@ -225,12 +244,18 @@ function SortableReorderSection({
   songs,
   sensors,
   handleSongDragEnd,
+  onMoveSection,
+  onMoveSong,
+  sectionCount,
 }: {
   section: SortableLineupSection;
   sectionIndex: number;
   songs: Song[];
   sensors: DndSensors;
   handleSongDragEnd: (sectionIndex: number, event: DragEndEvent) => void;
+  onMoveSection: (direction: 'up' | 'down') => void;
+  onMoveSong: (songIndex: number, direction: 'up' | 'down') => void;
+  sectionCount: number;
 }) {
   const {
     attributes,
@@ -257,15 +282,15 @@ function SortableReorderSection({
       }`}
     >
       <div className="flex items-center gap-3">
-        <button
-          type="button"
+        <div
           {...attributes}
           {...listeners}
-          className="cursor-grab active:cursor-grabbing px-3 py-3 rounded-lg bg-church-lightblue text-primary font-bold shrink-0 touch-none"
-          title="Hold and drag to reorder this section"
+          className="flex h-11 w-11 shrink-0 cursor-grab items-center justify-center rounded-lg bg-church-lightblue text-primary active:cursor-grabbing touch-none"
+          aria-label={'Drag to reorder section ' + (sectionIndex + 1) + '. Use Move up or Move down as an alternative.'}
+          title="Drag to reorder section"
         >
-          ☰
-        </button>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </div>
 
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-bold text-primary uppercase tracking-wide">
@@ -280,6 +305,10 @@ function SortableReorderSection({
             {section.songs.length} song(s)
           </p>
         </div>
+      </div>
+      <div className="mt-3 flex justify-end gap-2">
+        <ReorderButton direction="up" label={'Move section ' + (sectionIndex + 1) + ' up'} disabled={sectionIndex === 0} onClick={() => onMoveSection('up')} />
+        <ReorderButton direction="down" label={'Move section ' + (sectionIndex + 1) + ' down'} disabled={sectionIndex === sectionCount - 1} onClick={() => onMoveSection('down')} />
       </div>
 
       <div className="mt-3 rounded-xl bg-church-lightblue p-3">
@@ -308,6 +337,7 @@ function SortableReorderSection({
                     song={song}
                     songIndex={songIndex}
                     songs={songs}
+                    onMove={direction => onMoveSong(songIndex, direction)}
                   />
                 ))
               )}
@@ -408,6 +438,23 @@ export default function LineupForm({
     setSections(prev =>
       reorderSections(prev.filter((_, index) => index !== sectionIndex))
     );
+  }
+
+  function moveSection(sectionIndex: number, direction: 'up' | 'down') {
+    setSections(prev => {
+      const nextIndex = sectionIndex + (direction === 'up' ? -1 : 1);
+      if (nextIndex < 0 || nextIndex >= prev.length) return prev;
+      return reorderSections(arrayMove(prev, sectionIndex, nextIndex));
+    });
+  }
+
+  function moveSong(sectionIndex: number, songIndex: number, direction: 'up' | 'down') {
+    setSections(prev => prev.map((section, index) => {
+      if (index !== sectionIndex) return section;
+      const nextIndex = songIndex + (direction === 'up' ? -1 : 1);
+      if (nextIndex < 0 || nextIndex >= section.songs.length) return section;
+      return { ...section, songs: reorderSongs(arrayMove(section.songs, songIndex, nextIndex)) };
+    }));
   }
 
   function addSongToSection(sectionIndex: number) {
@@ -551,7 +598,7 @@ export default function LineupForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5 pb-36 md:pb-10">
+    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5 pb-6">
       <div className="card flex flex-col gap-3">
         <h2 className="font-semibold text-primary">Service Info</h2>
 
@@ -607,7 +654,7 @@ export default function LineupForm({
             value={notes}
             onChange={e => setNotes(e.target.value)}
             rows={3}
-            className="input-field resize-y text-base sm:text-sm"
+            className="resize-none input-field text-base sm:text-sm"
             placeholder="Optional notes..."
           />
         </div>
@@ -619,7 +666,7 @@ export default function LineupForm({
             <h2 className="font-semibold text-primary">Song Lineup</h2>
             <p className="text-xs text-gray-400">
               {reorderMode
-                ? 'Reorder mode is easier on phones. Hold ☰ and drag sections or songs.'
+                ? 'Drag sections or songs, or use the Move up and Move down buttons.'
                 : 'Add songs, leader keys, and optional song links.'}
             </p>
           </div>
@@ -640,7 +687,7 @@ export default function LineupForm({
                 Reorder Mode
               </p>
               <p className="text-xs text-gray-500 mt-1">
-                Hold the ☰ button, then drag. Inputs are hidden here so dragging works better on phone.
+                Drag the grip or use Move up and Move down. Inputs are hidden while reordering.
               </p>
             </div>
 
@@ -662,6 +709,9 @@ export default function LineupForm({
                       songs={songs}
                       sensors={sensors}
                       handleSongDragEnd={handleSongDragEnd}
+                      onMoveSection={direction => moveSection(sectionIndex, direction)}
+                      onMoveSong={(songIndex, direction) => moveSong(sectionIndex, songIndex, direction)}
+                      sectionCount={sections.length}
                     />
                   ))}
                 </div>
@@ -787,7 +837,7 @@ export default function LineupForm({
         )}
       </div>
 
-      <div className="fixed left-3 right-3 bottom-24 md:sticky md:bottom-4 z-40 bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-2xl p-3 flex gap-3 flex-col sm:flex-row max-w-5xl mx-auto">
+      <div className="form-actions">
         <button type="submit" disabled={submitting} className="btn-primary flex-1 py-3">
           {submitting ? 'Saving...' : submitLabel}
         </button>
