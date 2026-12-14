@@ -1,21 +1,24 @@
 import { parseChordSheet, transposeChordName } from '../utils/chordSheet';
+import type { ChordColor } from '../utils/useChordColor';
 
 export default function ChordSheet({
   content,
   fromKey,
   toKey,
   showChords = true,
+  chordColor = 'original',
   className = '',
 }: {
   content: string;
   fromKey?: string;
   toKey?: string;
   showChords?: boolean;
+  chordColor?: ChordColor;
   className?: string;
 }) {
   const rows = parseChordSheet(content);
   return (
-    <div className={`chord-sheet ${className}`}>
+    <div className={`chord-sheet ${className}`} data-chord-color={chordColor}>
       {rows.map((row, rowIndex) => row.blank ? (
         <div key={rowIndex} className="chord-sheet__blank" aria-hidden="true">&nbsp;</div>
       ) : (

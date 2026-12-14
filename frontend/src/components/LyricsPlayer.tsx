@@ -1,17 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { fetchSong } from '../api/songs';
 import { Song } from '../types';
 import ChordSheet from './ChordSheet';
 import { extractChordNames, transposeChordName } from '../utils/chordSheet';
 import { lockDocumentScroll } from '../utils/bodyScrollLock';
-import useLyricsTextSize from '../utils/useLyricsTextSize';
-import LyricsTextSizeControl from './LyricsTextSizeControl';
 import KeyTransposeControl from './KeyTransposeControl';
+import LyricsScrollDock from './LyricsScrollDock';
+import type { ChordColor } from '../utils/useChordColor';
 import './LyricsPlayer.css';
 
 type Entry = { id: string; key?: string | null };
-export default function LyricsPlayer({ initialSong, entries, initialIndex, initialKey, onClose }: {
+export default function LyricsPlayer({ initialSong, entries, initialIndex, initialKey, onClose, onKeyChange, textSize, setTextSize, chordColor, setChordColor, scrollSpeed, setScrollSpeed }: {
   initialSong: Song; entries: Entry[]; initialIndex: number; initialKey: string; onClose: () => void;
+  onKeyChange: (key: string) => void;
+  textSize: number; setTextSize: (size: number) => void;
+  chordColor: ChordColor; setChordColor: (color: ChordColor) => void;
+  scrollSpeed: number; setScrollSpeed: Dispatch<SetStateAction<number>>;
 }) {
   const playlist = entries.length ? entries : [{ id: initialSong.id }];
   const [index, setIndex] = useState(Math.max(0, initialIndex));
@@ -21,9 +25,7 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
   const [chords, setChords] = useState(true);
   const [preview, setPreview] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [size, setSize] = useLyricsTextSize();
   const [menuActivity, setMenuActivity] = useState(0);
-  const [speed, setSpeed] = useState(35);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -58,7 +60,7 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
     const tick = (now: number) => {
       const element = scroller.current;
       if (!element) return;
-      position += speed * Math.min(now - last, 100) / 1000;
+      position += scrollSpeed * Math.min(now - last, 100) / 1000;
       element.scrollTop = position;
       last = now;
       if (element.scrollTop + element.clientHeight >= element.scrollHeight - 1) {
@@ -69,7 +71,12 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, speed]);
+  }, [playing, scrollSpeed]);
+
+  function changeKey(nextKey: string) {
+    setKey(nextKey);
+    onKeyChange(nextKey);
+  }
 
   async function move(direction: number) {
     if (playlist.length < 2 || loading) return;
@@ -83,12 +90,12 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
       if (request.current !== token) return;
       setSong(data);
       const nextKey = playlist[next].key || data.current_key || data.original_key;
-      setKey(nextKey);
+      changeKey(nextKey);
       setResetKey(nextKey);
       setIndex(next);
       if (scroller.current) scroller.current.scrollTop = 0;
       previousScroll.current = 0;
-      setMenu(true);
+      setMenu(false);
     } catch {
       if (request.current === token) setError('Could not load the song. Please try Previous or Next again.');
     } finally {
@@ -110,8 +117,7 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
         onScroll={event => {
           const top = event.currentTarget.scrollTop;
           if (Math.abs(top - previousScroll.current) > 8) {
-            if (top < previousScroll.current || top < 20) revealControls();
-            else setMenu(false);
+            setMenu(false);
             previousScroll.current = top;
           }
         }}
@@ -128,14 +134,14 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
           const dy = event.changedTouches[0].clientY - start.y;
           if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) void move(dx < 0 ? 1 : -1);
         }}>
-        <main className="player-content" style={{ fontSize: size }} aria-busy={loading}>
+        <main className="player-content" style={{ fontSize: textSize }} aria-busy={loading}>
           <p className="player-meta">Song {index + 1} of {playlist.length} · Key {key}</p>
           <h1>{song.title}</h1>
           {song.artist && <p className="player-meta">{song.artist}</p>}
-          <p className="player-meta">Swipe left or right to change songs. Use Show controls to change key, chords, or text size.</p>
+          <p className="player-meta">Swipe left or right to change songs.</p>
           {loading && <p role="status">Loading next song…</p>}
           {error && <p role="alert">{error}</p>}
-          {preview && <aside className="player-preview" aria-label="Original and playing chord guide">
+          {preview && <aside className="player-preview" data-chord-color={chordColor} aria-label="Original and playing chord guide">
             <h2>Chord guide · original {song.original_key} → play in {key}</h2>
             {sections.map((section, i) => <div key={i} className="player-chord-guide-section">
               <strong>{section.section_type}</strong>
@@ -145,43 +151,43 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
           {sections.length === 0 && <p>No lyrics have been entered for this song.</p>}
           {sections.map((section, i) => <section key={i} className="player-section">
             <h2>{section.section_type}</h2>
-            <ChordSheet content={section.content} fromKey={song.original_key} toKey={key} showChords={chords} className="player-song-sheet" />
+            <ChordSheet content={section.content} fromKey={song.original_key} toKey={key} showChords={chords} chordColor={chordColor} className="player-song-sheet" />
           </section>)}
         </main>
       </div>
-      <div className="player-menu-toggle">
+      <header className="player-top-bar">
         <button className="player-exit-button" onClick={onClose}>Exit fullscreen</button>
-        <button className="player-controls-toggle" onClick={() => menu ? setMenu(false) : revealControls()} aria-expanded={menu} aria-controls="player-controls">{menu ? 'Hide controls' : 'Show controls'}</button>
-      </div>
-      {menu && <nav id="player-controls" className="player-controls" aria-label="Lyrics controls" onPointerDown={revealControls}>
-        <section className="player-control-group player-song-navigation" aria-label="Song navigation">
-          <span className="player-control-title">Change song</span>
+      </header>
+      <LyricsScrollDock
+        autoScroll={playing}
+        scrollSpeed={scrollSpeed}
+        setAutoScroll={setPlaying}
+        setScrollSpeed={setScrollSpeed}
+        size={textSize}
+        setSize={setTextSize}
+        chordColor={chordColor}
+        setChordColor={setChordColor}
+      />
+      <div className={`player-bottom-nav${menu ? ' is-open' : ''}`}>
+        <nav id="player-controls" className="player-controls" aria-label="Lyrics controls" hidden={!menu} onPointerDown={revealControls}>
+          <section className="player-song-navigation" aria-label="Song navigation">
           <div className="player-song-navigation-row">
             <button disabled={loading || playlist.length < 2} onClick={() => void move(-1)}>← Previous</button>
             <span>Song {index + 1} of {playlist.length}</span>
             <button disabled={loading || playlist.length < 2} onClick={() => void move(1)}>Next →</button>
           </div>
-        </section>
-        <KeyTransposeControl currentKey={key} originalKey={song.original_key} resetKey={resetKey} onChange={setKey} onReset={() => setKey(resetKey)} compact />
-        <section className="player-control-group player-display-controls" aria-label="Lyrics display">
-          <span className="player-control-title">Lyrics display</span>
-          <label className="player-switch">
-            <input type="checkbox" checked={chords} onChange={event => setChords(event.target.checked)} />
-            <span>Show chords</span>
-          </label>
-          <button className="player-preview-toggle" aria-pressed={preview} onClick={() => {
+          </section>
+          <KeyTransposeControl currentKey={key} originalKey={song.original_key} resetKey={resetKey} onChange={changeKey} onReset={() => changeKey(resetKey)} compact />
+          <button className="player-bottom-control player-chords-toggle" aria-pressed={chords} onClick={() => setChords(value => !value)}>{chords ? '✓ With chords' : 'Lyrics only'}</button>
+          <button className="player-bottom-control player-preview-toggle" aria-pressed={preview} onClick={() => {
             setPreview(value => !value);
-            setPlaying(false);
             scroller.current?.scrollTo({ top: 0 });
           }}>{preview ? 'Hide chord guide' : 'Show chord guide'}</button>
-        </section>
-        <LyricsTextSizeControl size={size} onChange={setSize} />
-        <section className="player-control-group player-autoscroll-controls" aria-label="Auto-scroll settings">
-          <span className="player-control-title">Auto-scroll</span>
-          <button className="player-autoscroll-toggle" disabled={loading} aria-pressed={playing} onClick={() => setPlaying(value => !value)}>{playing ? 'Pause scrolling' : 'Start auto-scroll'}</button>
-          <label className="player-speed"><span>Speed · {speed} px/s</span><input type="range" min="1" max="75" step="1" value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Auto-scroll speed in pixels per second" /></label>
-        </section>
-      </nav>}
+        </nav>
+        <button className="player-controls-toggle" onClick={() => menu ? setMenu(false) : revealControls()} aria-expanded={menu} aria-controls="player-controls">
+          {menu ? 'Hide controls' : 'Show controls'}
+        </button>
+      </div>
     </dialog>
   );
 }

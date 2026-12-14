@@ -6,8 +6,9 @@ import { Song, SongSection } from '../types';
 import LyricsPlayer from '../components/LyricsPlayer';
 import ChordSheet from '../components/ChordSheet';
 import LyricsScrollDock from '../components/LyricsScrollDock';
-import LyricsTextSizeControl from '../components/LyricsTextSizeControl';
 import KeyTransposeControl from '../components/KeyTransposeControl';
+import type { ChordColor } from '../utils/useChordColor';
+import useChordColor from '../utils/useChordColor';
 import { fetchLineup } from '../api/lineups';
 import LoadingSpinner from '../components/LoadingSpinner';
 import useLyricsTextSize from '../utils/useLyricsTextSize';
@@ -59,12 +60,14 @@ function LyricsSection({
   originalKey,
   displayMode,
   textSize,
+  chordColor,
 }: {
   section: SongSection;
   currentKey: string;
   originalKey: string;
   displayMode: LyricsDisplayMode;
   textSize: number;
+  chordColor: ChordColor;
 }) {
   return (
     <div className="mb-6">
@@ -81,6 +84,7 @@ function LyricsSection({
           fromKey={originalKey}
           toKey={currentKey}
           showChords={displayMode === 'chords'}
+          chordColor={chordColor}
           className={`${displayMode === 'chords' ? 'font-mono' : ''} leading-relaxed`}
         />
       </div>
@@ -105,6 +109,7 @@ export default function SongDetail() {
   const [autoScroll, setAutoScroll] = useState(false);
   const [scrollSpeed, setScrollSpeed] = useState(35);
   const [lyricsTextSize, setLyricsTextSize] = useLyricsTextSize();
+  const [chordColor, setChordColor] = useChordColor();
   const [pendingSwipeTitle, setPendingSwipeTitle] = useState('');
   const [lyricsDisplayMode, setLyricsDisplayMode] = useState<LyricsDisplayMode>('chords');
 
@@ -236,6 +241,10 @@ export default function SongDetail() {
           scrollSpeed={scrollSpeed}
           setAutoScroll={setAutoScroll}
           setScrollSpeed={setScrollSpeed}
+          size={lyricsTextSize}
+          setSize={setLyricsTextSize}
+          chordColor={chordColor}
+          setChordColor={setChordColor}
         />
       </>
     );
@@ -288,7 +297,7 @@ export default function SongDetail() {
   return (
     <>
       <div className="flex flex-col gap-6 max-w-2xl mx-auto">
-        {fullscreen && <LyricsPlayer initialSong={song} initialKey={currentKey} entries={songList.map(item => ({ id: item.id, key: item.current_key }))} initialIndex={currentSongIndex} onClose={() => setFullscreen(false)} />}
+        {fullscreen && <LyricsPlayer initialSong={song} initialKey={currentKey} entries={songList.map(item => ({ id: item.id, key: item.current_key }))} initialIndex={currentSongIndex} onClose={() => setFullscreen(false)} onKeyChange={setCurrentKey} textSize={lyricsTextSize} setTextSize={setLyricsTextSize} chordColor={chordColor} setChordColor={setChordColor} scrollSpeed={scrollSpeed} setScrollSpeed={setScrollSpeed} />}
         <button className="btn-primary no-print" onClick={() => { setAutoScroll(false); setFullscreen(true); }}>Fullscreen lyrics</button>
         {/* Header */}
         <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -372,9 +381,7 @@ export default function SongDetail() {
         <div className="card">
           <div className="lyrics-settings">
             <KeyTransposeControl currentKey={currentKey} originalKey={song.original_key} resetKey={song.original_key} onChange={setCurrentKey} onReset={handleReset} />
-            <LyricsTextSizeControl size={lyricsTextSize} onChange={setLyricsTextSize} />
           </div>
-          <p className="lyrics-settings-note">Changing the key moves every chord together. To change one chord, edit that chord marker in the song editor.</p>
         </div>
 
         {/* Lyrics */}
@@ -413,17 +420,22 @@ export default function SongDetail() {
               originalKey={song.original_key}
               displayMode={lyricsDisplayMode}
               textSize={lyricsTextSize}
+              chordColor={chordColor}
             />
           ))}
         </div>
       </div>
 
-      <LyricsScrollDock
+      {!fullscreen && <LyricsScrollDock
         autoScroll={autoScroll}
         scrollSpeed={scrollSpeed}
         setAutoScroll={setAutoScroll}
         setScrollSpeed={setScrollSpeed}
-      />
+        size={lyricsTextSize}
+        setSize={setLyricsTextSize}
+        chordColor={chordColor}
+        setChordColor={setChordColor}
+      />}
     </>
   );
 }
