@@ -80,14 +80,14 @@ export default function OfflineStatus() {
 
   useEffect(() => {
     if (status.phase === 'saving' && online) {
-      toast.loading(`Saving songs and lineups for offline use… ${status.completed} of ${status.total || '…'}`, { id: 'library-download', duration: Infinity });
+      toast.loading('Preparing songs and lineups for offline use…', { id: 'library-download', duration: 5000 });
     } else if (status.phase === 'ready') {
       toast.dismiss('library-download');
     } else if (status.phase === 'error') {
       toast.dismiss('library-download');
       toast.error(status.message || 'Could not update the offline library.', { id: 'library-download-error', duration: 6000 });
     }
-  }, [status.phase, status.completed, status.total, status.message, online]);
+  }, [status.phase, status.message, online]);
 
   useEffect(() => {
     if (shellError) toast.error('The app could not be saved for offline use. Allow site storage and reload to retry.', { id: 'offline-shell-error', duration: 8000 });

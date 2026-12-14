@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { lockDocumentScroll } from '../utils/bodyScrollLock';
 
 export default function AppDialog({
   title,
@@ -18,15 +19,14 @@ export default function AppDialog({
 
   useEffect(() => {
     const element = dialog.current;
-    const previousOverflow = document.body.style.overflow;
     const previousFocus = document.activeElement as HTMLElement | null;
+    const releaseScroll = lockDocumentScroll();
     element?.showModal();
     element?.querySelector<HTMLElement>('[autofocus], input:not([type="hidden"]), select, textarea, button:not(.app-dialog__close)')?.focus();
-    document.body.style.overflow = 'hidden';
 
     return () => {
       element?.close();
-      document.body.style.overflow = previousOverflow;
+      releaseScroll();
       if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, []);

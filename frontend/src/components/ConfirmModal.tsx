@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { lockDocumentScroll } from '../utils/bodyScrollLock';
 
 interface Props {
   title: string;
@@ -19,14 +20,13 @@ export default function ConfirmModal({
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const trigger = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
     const element = dialog.current;
+    const releaseScroll = lockDocumentScroll();
     element?.showModal();
     cancel.current?.focus();
-    document.body.style.overflow = 'hidden';
     return () => {
       element?.close();
-      document.body.style.overflow = previousOverflow;
+      releaseScroll();
       if (trigger?.isConnected) trigger.focus();
     };
   }, []);

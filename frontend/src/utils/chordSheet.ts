@@ -34,19 +34,45 @@ function parseInlineLine(line: string): ChordPiece[] {
   return pieces;
 }
 
-function parseLegacyPair(chordLine: string, lyricLine: string): ChordPiece[] {
+function snapToWordStart(line: string, rawPosition: number) {
+  const position = Math.max(0, Math.min(rawPosition, line.length));
+  if (position === line.length) return position;
+
+  if (/\s/.test(line[position])) {
+    const nextWord = line.slice(position).search(/\S/);
+    return nextWord < 0 ? line.length : position + nextWord;
+  }
+
+  let wordStart = position;
+  while (wordStart > 0 && !/\s/.test(line[wordStart - 1])) wordStart--;
+  return wordStart;
+}
+
+function getLegacyAnchors(chordLine: string, lyricLine: string) {
   const matches = [...chordLine.matchAll(/\S+/g)];
-  if (matches.length === 0) return [{ chord: '', lyric: lyricLine }];
+  const anchors: Array<{ chord: string; position: number }> = [];
+
+  for (const match of matches) {
+    const position = snapToWordStart(lyricLine, match.index ?? 0);
+    const previous = anchors[anchors.length - 1];
+    if (previous?.position === position) previous.chord = match[0];
+    else anchors.push({ chord: match[0], position });
+  }
+
+  return anchors;
+}
+
+function parseLegacyPair(chordLine: string, lyricLine: string): ChordPiece[] {
+  const anchors = getLegacyAnchors(chordLine, lyricLine);
+  if (anchors.length === 0) return [{ chord: '', lyric: lyricLine }];
 
   const pieces: ChordPiece[] = [];
-  const firstPosition = matches[0].index ?? 0;
+  const firstPosition = anchors[0].position;
   if (firstPosition > 0) pieces.push({ chord: '', lyric: lyricLine.slice(0, firstPosition) });
 
-  matches.forEach((match, index) => {
-    const start = Math.min(match.index ?? 0, lyricLine.length);
-    const nextPosition = matches[index + 1]?.index;
-    const end = nextPosition === undefined ? lyricLine.length : Math.min(nextPosition, lyricLine.length);
-    pieces.push({ chord: match[0], lyric: lyricLine.slice(start, Math.max(start, end)) });
+  anchors.forEach((anchor, index) => {
+    const end = anchors[index + 1]?.position ?? lyricLine.length;
+    pieces.push({ chord: anchor.chord, lyric: lyricLine.slice(anchor.position, Math.max(anchor.position, end)) });
   });
   return pieces;
 }
@@ -92,10 +118,9 @@ export function convertLegacyChordLines(content: string) {
     const lyricLine = lines[index + 1];
     if (isChordLine(chordLine) && lyricLine !== undefined && !isChordLine(lyricLine) && lyricLine.trim()) {
       let converted = lyricLine;
-      const tokens = [...chordLine.matchAll(/\S+/g)].reverse();
-      for (const token of tokens) {
-        const position = Math.min(token.index ?? 0, converted.length);
-        converted = `${converted.slice(0, position)}[${token[0]}]${converted.slice(position)}`;
+      const anchors = getLegacyAnchors(chordLine, lyricLine).reverse();
+      for (const anchor of anchors) {
+        converted = `${converted.slice(0, anchor.position)}[${anchor.chord}]${converted.slice(anchor.position)}`;
       }
       result.push(converted);
       index++;

@@ -88,7 +88,8 @@ function AppContent() {
       </main>
 
       <Toaster
-        position="top-right"
+        position="bottom-center"
+        containerStyle={{ top: 'auto', bottom: 'calc(96px + env(safe-area-inset-bottom))', maxWidth: 'calc(100vw - 24px)' }}
         toastOptions={{
           duration: 3500,
           style: { fontFamily: 'Inter, sans-serif', fontSize: '14px' },

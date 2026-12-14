@@ -387,7 +387,7 @@ function ChordContentEditor({ value, onChange }: { value: string; onChange: (val
         value={value}
         onChange={event => onChange(event.target.value)}
         rows={10}
-        className="input-field font-mono text-base leading-7 min-h-56"
+        className="input-field font-mono text-lg leading-8 min-h-[52dvh] max-h-[68dvh]"
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
@@ -438,7 +438,7 @@ function SavedLookPreview({
                   )}
                 </div>
               ) : (
-                <div className="chord-lyrics-box font-mono text-[12px] sm:text-sm bg-church-lightblue rounded-lg p-3 max-w-full">
+                <div className="chord-lyrics-box font-mono text-base leading-relaxed bg-church-lightblue rounded-lg p-3 max-w-full">
                   <ChordSheet content={content} />
                 </div>
               )}
@@ -518,7 +518,7 @@ function SortableSection({
     id: section.client_id || section.id || String(index),
   });
   const style = { transform: CSS.Transform.toString(transform), transition };
-  const previewMode = sectionMode === 'edit' ? 'preview' : sectionMode;
+  const previewMode = sectionMode;
   const lyricPreview = getLyricsOnlyText(section.content).split('\n').find(line => line.trim()) || 'No lyrics added yet';
 
   return (
@@ -538,7 +538,11 @@ function SortableSection({
               <button type="button" className="btn-danger text-sm" onClick={onRemove}>Remove</button>
             </div>}
           </div>
-          <div className="mt-3"><SavedLookPreview sections={[section]} mode={previewMode} /></div>
+          <div className="mt-3">
+            {sectionMode === 'edit' ? (
+              <div className="rounded-xl border border-slate-200 bg-church-lightblue p-3 text-base leading-relaxed text-church-navy line-clamp-3 break-words">{lyricPreview}</div>
+            ) : <SavedLookPreview sections={[section]} mode={previewMode} />}
+          </div>
         </div>
       </div>
     </div>
@@ -725,11 +729,11 @@ export default function SongSectionsEditor({
         ))}
       </datalist>
 
-      <div className="flex items-start justify-between gap-3 flex-wrap">
+      <div className="song-sections-toolbar flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h2 className="font-semibold text-primary">Song Sections</h2>
           <p className="text-xs text-gray-400">
-            Add each verse or chorus in its own editor. Chords stay attached to the lyric position as the line wraps.
+            Paste a copied chord sheet or add one verse at a time. Chords stay attached as lyrics wrap.
           </p>
         </div>
 
@@ -747,13 +751,13 @@ export default function SongSectionsEditor({
           <button
             type="button"
             onClick={showPasteBox ? () => setShowPasteBox(false) : openFullSongEditor}
-            className="btn-primary sm:btn-secondary text-sm w-full sm:w-auto py-3"
+            className="btn-primary sm:btn-secondary text-base w-full sm:w-auto py-3"
           >
             {showPasteBox
               ? 'Hide Full Song Editor'
               : hasExistingSongContent
                 ? 'Edit Full Song'
-                : 'Paste Full Song'}
+                : 'Paste a full chord sheet'}
           </button>
         </div>
       </div>

@@ -21,6 +21,7 @@ type WheelData = {
   winner: string;
   previewWinner: string;
   results: WheelResult[];
+  mode: 'wheel' | 'race';
 };
 
 type FullscreenTarget = HTMLElement & {
@@ -277,6 +278,7 @@ function createWheel(index: number, overrides?: Partial<WheelData>): WheelData {
     winner: '',
     previewWinner: '',
     results: [],
+    mode: 'wheel',
     ...overrides,
   };
 }
@@ -299,6 +301,7 @@ function getInitialWheels(): WheelData[] {
           spinning: false,
           previewWinner: '',
           results: Array.isArray(wheel.results) ? wheel.results : [],
+          mode: wheel.mode === 'race' ? 'race' : 'wheel',
         }));
       }
     }
@@ -324,6 +327,72 @@ function getInitialWheels(): WheelData[] {
       results: oldResults,
     }),
   ];
+}
+
+function SledRace({ entries, onWinner }: { entries: string[]; onWinner: (winner: string) => void }) {
+  const [race, setRace] = useState<{ racers: string[]; winnerIndex: number; durations: number[] } | null>(null);
+  const [winner, setWinner] = useState('');
+  const onWinnerRef = useRef(onWinner);
+  onWinnerRef.current = onWinner;
+
+  useEffect(() => {
+    if (!race) return;
+    const winnerName = race.racers[race.winnerIndex];
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timeout = window.setTimeout(() => {
+      setWinner(winnerName);
+      setRace(null);
+      onWinnerRef.current(winnerName);
+    }, reducedMotion ? 250 : race.durations[race.winnerIndex]);
+    return () => window.clearTimeout(timeout);
+  }, [race]);
+
+  function startRace() {
+    if (entries.length < 2 || race) return;
+    const winnerIndex = Math.floor(Math.random() * entries.length);
+    setWinner('');
+    setRace({
+      racers: [...entries],
+      winnerIndex,
+      durations: entries.map((_, index) => index === winnerIndex ? 3600 : 4800 + Math.random() * 1800),
+    });
+  }
+
+  return (
+    <div className="card min-w-0 w-full flex flex-col gap-4">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="font-bold text-primary">Sled race</h2>
+          <p className="text-sm text-gray-500 mt-1">First sled to the finish line wins.</p>
+        </div>
+        <button type="button" className="btn-primary" onClick={startRace} disabled={entries.length < 2 || Boolean(race)}>
+          {race ? 'Race in progress…' : 'Start race'}
+        </button>
+      </div>
+
+      {entries.length < 2 ? (
+        <p className="rounded-xl bg-primary-light p-4 text-sm text-gray-600">Add at least two names or numbers to start a race.</p>
+      ) : (
+        <div className="sled-race-tracklist" aria-label="Race lanes">
+          {(race?.racers || entries).map((entry, index) => (
+            <div className="sled-race-lane" key={`${entry}-${index}`}>
+              <span className="sled-race-name" title={entry}>{entry}</span>
+              <div className="sled-race-track">
+                <span className="sled-race-finish" aria-hidden="true" />
+                <span
+                  className={`sled-racer${race ? ' is-racing' : ''}`}
+                  style={race ? { animationDuration: `${race.durations[index]}ms` } : undefined}
+                  aria-hidden="true"
+                >🛷</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {winner && <div className="sled-race-winner" role="status" aria-live="polite">🏁 Winner: <strong>{winner}</strong></div>}
+    </div>
+  );
 }
 
 export default function Wheel() {
@@ -773,9 +842,14 @@ export default function Wheel() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 xl:grid-cols-[minmax(560px,1.7fr)_minmax(280px,0.55fr)] gap-4 items-start">
+              <div className="inline-flex w-full sm:w-fit rounded-xl border border-church-border bg-[rgb(var(--color-surface))] p-1" role="group" aria-label="Choose a random activity">
+                <button type="button" onClick={() => updateWheel(wheel.id, { mode: 'wheel' })} aria-pressed={wheel.mode === 'wheel'} className={`flex-1 sm:flex-none rounded-lg px-4 py-2 text-sm font-bold min-h-11 ${wheel.mode === 'wheel' ? 'bg-primary text-white' : 'text-primary hover:bg-primary-light'}`}>Wheel</button>
+                <button type="button" onClick={() => updateWheel(wheel.id, { mode: 'race' })} aria-pressed={wheel.mode === 'race'} className={`flex-1 sm:flex-none rounded-lg px-4 py-2 text-sm font-bold min-h-11 ${wheel.mode === 'race' ? 'bg-primary text-white' : 'text-primary hover:bg-primary-light'}`}>Sled race</button>
+              </div>
+
+              <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.55fr)] gap-4 items-start">
                 {/* Wheel - left side */}
-                <div className="flex flex-col items-center gap-3 overflow-hidden min-w-0">
+                {wheel.mode === 'wheel' ? <div className="flex flex-col items-center gap-3 overflow-hidden min-w-0">
                   <div className="text-center">
                     <h2 className="font-bold text-primary">
                       Random Wheel
@@ -948,7 +1022,19 @@ export default function Wheel() {
                   <p className="text-xs text-gray-400 text-center">
                     Tap the wheel itself or press the button to spin.
                   </p>
-                </div>
+                </div> : <SledRace
+                  entries={entries}
+                  onWinner={value => {
+                    const result: WheelResult = { id: createId('result'), value, source: `${wheel.sourceLabel} · Sled race`, created_at: new Date().toISOString() };
+                    updateWheel(wheel.id, current => ({
+                      ...current,
+                      winner: value,
+                      results: [...current.results, result],
+                      entryText: current.removeWinner ? removeOneEntryFromText(current.entryText, value) : current.entryText,
+                    }));
+                    toast.success(`Race winner: ${value}`);
+                  }}
+                />}
 
                 {/* Entries / Results - right side */}
                 <div className="card !p-0 overflow-hidden min-w-0">

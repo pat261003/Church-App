@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction, type TouchEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { fetchLineup } from '../api/lineups';
@@ -6,9 +6,12 @@ import { fetchSong } from '../api/songs';
 import { ServiceLineup, Song, SongSection } from '../types';
 import LyricsPlayer from '../components/LyricsPlayer';
 import ChordSheet from '../components/ChordSheet';
+import LyricsScrollDock from '../components/LyricsScrollDock';
+import LyricsTextSizeControl from '../components/LyricsTextSizeControl';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { formatDatePH } from '../utils/csv';
 import { transposeKey, ALL_KEYS } from '../utils/transpose';
+import useLyricsTextSize from '../utils/useLyricsTextSize';
 
 const SWIPE_DISTANCE = 70;
 const SWIPE_VERTICAL_LIMIT = 90;
@@ -86,11 +89,13 @@ function LyricsSection({
   currentKey,
   originalKey,
   displayMode,
+  textSize,
 }: {
   section: SongSection;
   currentKey: string;
   originalKey: string;
   displayMode: LyricsDisplayMode;
+  textSize: number;
 }) {
   return (
     <div className="mb-6">
@@ -99,82 +104,16 @@ function LyricsSection({
       </span>
 
       <div
-        className={
-          displayMode === 'chords'
-            ? 'chord-lyrics-box font-mono text-[12px] sm:text-sm bg-church-lightblue rounded-lg p-3 max-w-full'
-            : 'chord-lyrics-box text-[15px] sm:text-base bg-church-lightblue rounded-lg p-4 max-w-full'
-        }
+        className={`chord-lyrics-box ${displayMode === 'chords' ? 'font-mono' : ''} bg-church-lightblue rounded-lg p-3 sm:p-4 max-w-full`}
+        style={{ fontSize: `${textSize}px` }}
       >
         <ChordSheet
           content={section.content}
           fromKey={originalKey}
           toKey={currentKey}
           showChords={displayMode === 'chords'}
-          className={displayMode === 'chords' ? 'font-mono text-[12px] sm:text-sm' : 'text-[15px] sm:text-base leading-8'}
+          className={`${displayMode === 'chords' ? 'font-mono' : ''} leading-relaxed`}
         />
-      </div>
-    </div>
-  );
-}
-
-function FloatingAutoScrollControls({
-  autoScroll,
-  scrollSpeed,
-  setAutoScroll,
-  setScrollSpeed,
-}: {
-  autoScroll: boolean;
-  scrollSpeed: number;
-  setAutoScroll: Dispatch<SetStateAction<boolean>>;
-  setScrollSpeed: Dispatch<SetStateAction<number>>;
-}) {
-  function decreaseSpeed() {
-    setScrollSpeed(prev => Math.max(1, prev > 10 ? prev - 5 : prev - 1));
-  }
-
-  function increaseSpeed() {
-    setScrollSpeed(prev => Math.min(150, prev + 5));
-  }
-
-  return (
-    <div
-      className="no-print floating-scroll-controls"
-      onTouchStart={e => e.stopPropagation()}
-      onTouchEnd={e => e.stopPropagation()}
-      onClick={e => e.stopPropagation()}
-    >
-      <div className="flex items-center gap-2 rounded-full bg-primary/85 backdrop-blur-md border border-white/20 shadow-xl px-2.5 py-2 text-white">
-        <button
-          type="button"
-          onClick={decreaseSpeed}
-          className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 font-bold active:scale-95"
-          aria-label="Decrease scroll speed"
-        >
-          −
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setAutoScroll(prev => !prev)}
-          className="w-11 h-11 rounded-full bg-white text-primary font-extrabold shadow active:scale-95"
-          aria-label={autoScroll ? 'Pause auto scroll' : 'Start auto scroll'}
-        >
-          {autoScroll ? 'Ⅱ' : '▶'}
-        </button>
-
-        <button
-          type="button"
-          onClick={increaseSpeed}
-          className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 font-bold active:scale-95"
-          aria-label="Increase scroll speed"
-        >
-          +
-        </button>
-
-        <div className="pr-1 min-w-[42px] text-center">
-          <p className="text-[10px] font-bold leading-none">{scrollSpeed}</p>
-          <p className="text-[9px] text-white/75 leading-none mt-0.5">px/s</p>
-        </div>
       </div>
     </div>
   );
@@ -196,6 +135,7 @@ export default function LineupDetail() {
 
   const [autoScroll, setAutoScroll] = useState(false);
   const [scrollSpeed, setScrollSpeed] = useState(35);
+  const [lyricsTextSize, setLyricsTextSize] = useLyricsTextSize();
 
   const lyricsRef = useRef<HTMLDivElement | null>(null);
   const shouldJumpToLyricsRef = useRef(false);
@@ -447,12 +387,12 @@ export default function LineupDetail() {
                   <span className="text-sm font-medium text-gray-600">Key:</span>
                   <div className="flex items-center gap-2">
                     <button onClick={handleTransposeDown}
-                      className="w-8 h-8 rounded-full bg-primary text-white font-bold hover:bg-primary-dark transition-colors">
+                      className="w-11 h-11 rounded-full bg-primary text-white font-bold hover:bg-primary-dark transition-colors">
                       −
                     </button>
                     <span className="w-10 text-center font-bold text-lg text-primary">{currentKey}</span>
                     <button onClick={handleTransposeUp}
-                      className="w-8 h-8 rounded-full bg-primary text-white font-bold hover:bg-primary-dark transition-colors">
+                      className="w-11 h-11 rounded-full bg-primary text-white font-bold hover:bg-primary-dark transition-colors">
                       +
                     </button>
                   </div>
@@ -475,6 +415,7 @@ export default function LineupDetail() {
                   <span className="text-xs text-gray-400">
                     Original: <strong>{activeSongDetail.original_key}</strong>
                   </span>
+                  <LyricsTextSizeControl size={lyricsTextSize} onChange={setLyricsTextSize} />
                 </div>
               </div>
             )}
@@ -551,6 +492,7 @@ export default function LineupDetail() {
                     currentKey={currentKey}
                     originalKey={activeSongDetail.original_key}
                     displayMode={lyricsDisplayMode}
+                    textSize={lyricsTextSize}
                   />
                 ))
               ) : (
@@ -626,7 +568,7 @@ export default function LineupDetail() {
       </div>
 
       {singingMode && lineupSongs.length > 0 && (
-        <FloatingAutoScrollControls
+        <LyricsScrollDock
           autoScroll={autoScroll}
           scrollSpeed={scrollSpeed}
           setAutoScroll={setAutoScroll}

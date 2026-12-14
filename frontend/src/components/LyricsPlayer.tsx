@@ -4,6 +4,9 @@ import { Song } from '../types';
 import { ALL_KEYS } from '../utils/transpose';
 import ChordSheet from './ChordSheet';
 import { extractChordNames, transposeChordName } from '../utils/chordSheet';
+import { lockDocumentScroll } from '../utils/bodyScrollLock';
+import useLyricsTextSize from '../utils/useLyricsTextSize';
+import LyricsTextSizeControl from './LyricsTextSizeControl';
 import './LyricsPlayer.css';
 
 type Entry = { id: string; key?: string | null };
@@ -16,8 +19,9 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
   const [key, setKey] = useState(initialKey);
   const [chords, setChords] = useState(true);
   const [preview, setPreview] = useState(false);
-  const [menu, setMenu] = useState(true);
-  const [size, setSize] = useState(24);
+  const [menu, setMenu] = useState(false);
+  const [size, setSize] = useLyricsTextSize();
+  const [menuActivity, setMenuActivity] = useState(0);
   const [speed, setSpeed] = useState(35);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -29,10 +33,20 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
   const request = useRef(0);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (!menu) return;
+    const timeout = window.setTimeout(() => setMenu(false), 8000);
+    return () => window.clearTimeout(timeout);
+  }, [menu, menuActivity]);
+
+  function revealControls() {
+    setMenu(true);
+    setMenuActivity(value => value + 1);
+  }
+
+  useEffect(() => {
+    const releaseScroll = lockDocumentScroll();
     dialog.current?.showModal();
-    return () => { document.body.style.overflow = previousOverflow; request.current++; };
+    return () => { releaseScroll(); request.current++; };
   }, []);
 
   useEffect(() => {
@@ -93,7 +107,8 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
         onScroll={event => {
           const top = event.currentTarget.scrollTop;
           if (Math.abs(top - previousScroll.current) > 8) {
-            setMenu(top < previousScroll.current || top < 20);
+            if (top < previousScroll.current || top < 20) revealControls();
+            else setMenu(false);
             previousScroll.current = top;
           }
         }}
@@ -132,10 +147,10 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
         </main>
       </div>
       <div className="player-menu-toggle">
-        <button onClick={() => setMenu(value => !value)} aria-expanded={menu} aria-controls="player-controls">{menu ? 'Hide menu' : 'Show menu'}</button>
+        <button onClick={() => menu ? setMenu(false) : revealControls()} aria-expanded={menu} aria-controls="player-controls">{menu ? 'Hide controls' : 'Show controls'}</button>
         <button onClick={onClose}>Exit fullscreen</button>
       </div>
-      {menu && <nav id="player-controls" className="player-controls" aria-label="Lyrics controls">
+      {menu && <nav id="player-controls" className="player-controls" aria-label="Lyrics controls" onPointerDown={revealControls}>
         <button disabled={loading || playlist.length < 2} onClick={() => void move(-1)}>← Previous</button>
         <button disabled={loading || playlist.length < 2} onClick={() => void move(1)}>Next →</button>
         <label>Key <select value={key} onChange={e => setKey(e.target.value)}>{ALL_KEYS.map(value => <option key={value}>{value}</option>)}</select></label>
@@ -145,7 +160,7 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
           setPlaying(false);
           scroller.current?.scrollTo({ top: 0 });
         }}>Chord preview</button>
-        <label>Text <select value={size} onChange={e => setSize(Number(e.target.value))}>{[18, 24, 32, 40].map(value => <option key={value}>{value}</option>)}</select></label>
+        <LyricsTextSizeControl size={size} onChange={setSize} />
         <button disabled={loading} aria-pressed={playing} onClick={() => setPlaying(value => !value)}>{playing ? 'Pause' : 'Auto-scroll'}</button>
         <label className="player-speed">Speed {speed} px/s <input type="range" min="1" max="75" step="1" value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Auto-scroll speed in pixels per second" /></label>
       </nav>}
