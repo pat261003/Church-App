@@ -7,9 +7,9 @@ import LyricsPlayer from '../components/LyricsPlayer';
 import ChordSheet from '../components/ChordSheet';
 import LyricsScrollDock from '../components/LyricsScrollDock';
 import LyricsTextSizeControl from '../components/LyricsTextSizeControl';
+import KeyTransposeControl from '../components/KeyTransposeControl';
 import { fetchLineup } from '../api/lineups';
 import LoadingSpinner from '../components/LoadingSpinner';
-import { transposeKey, ALL_KEYS } from '../utils/transpose';
 import useLyricsTextSize from '../utils/useLyricsTextSize';
 
 const SWIPE_DISTANCE = 70;
@@ -244,14 +244,6 @@ export default function SongDetail() {
   if (loading) return <LoadingSpinner label="Loading song..." />;
   if (!song) return <p className="text-center text-gray-400 py-12">Song not found.</p>;
 
-  function handleTransposeUp() {
-    setCurrentKey(k => transposeKey(k, 1));
-  }
-
-  function handleTransposeDown() {
-    setCurrentKey(k => transposeKey(k, -1));
-  }
-
   function handleReset() {
     setCurrentKey(song!.original_key);
   }
@@ -324,9 +316,9 @@ export default function SongDetail() {
               </div>
             )}
 
-            <div className="flex gap-2 flex-wrap mt-3">
-              <button type="button" onClick={handleBack} className="btn-secondary text-xs">
-                {fromLineup ? '← Back to lineup' : '← Back to songs'}
+            <div className="song-action-bar mt-3">
+              <button type="button" onClick={handleBack} className="btn-secondary text-xs" aria-label={fromLineup ? 'Back to lineup' : 'Back to songs'} title={fromLineup ? 'Back to lineup' : 'Back to songs'}>
+                ← Back
               </button>
 
               <Link to={`/songs/${id}/edit`} className="library-online-action btn-secondary text-xs">
@@ -337,7 +329,7 @@ export default function SongDetail() {
                 Print
               </button>
 
-              <a href={getSongDocxExportUrl(id!)} download className="library-online-action btn-secondary text-xs">
+              <a href={getSongDocxExportUrl(id!)} download className="library-online-action btn-secondary text-xs" aria-label="Export as DOCX" title="Export as DOCX">
                 Export DOCX
               </a>
             </div>
@@ -378,40 +370,11 @@ export default function SongDetail() {
 
         {/* Transpose controls */}
         <div className="card">
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="text-sm font-medium text-gray-600">Key:</span>
-            <div className="flex items-center gap-2">
-              <button onClick={handleTransposeDown}
-                className="w-8 h-8 rounded-full bg-primary text-white font-bold hover:bg-primary-dark transition-colors">
-                −
-              </button>
-              <span className="w-10 text-center font-bold text-lg text-primary">{currentKey}</span>
-              <button onClick={handleTransposeUp}
-                className="w-8 h-8 rounded-full bg-primary text-white font-bold hover:bg-primary-dark transition-colors">
-                +
-              </button>
-            </div>
-
-            <select
-              value={currentKey}
-              onChange={e => setCurrentKey(e.target.value)}
-              className="input-field w-auto text-sm"
-            >
-              {ALL_KEYS.map(k => (
-                <option key={k} value={k}>{k}</option>
-              ))}
-            </select>
-
-            <button onClick={handleReset}
-              className="text-xs text-gray-500 hover:text-primary underline">
-              Reset ({song.original_key})
-            </button>
-
-            <span className="text-xs text-gray-400">
-              Original: <strong>{song.original_key}</strong>
-            </span>
+          <div className="lyrics-settings">
+            <KeyTransposeControl currentKey={currentKey} originalKey={song.original_key} resetKey={song.original_key} onChange={setCurrentKey} onReset={handleReset} />
             <LyricsTextSizeControl size={lyricsTextSize} onChange={setLyricsTextSize} />
           </div>
+          <p className="lyrics-settings-note">Changing the key moves every chord together. To change one chord, edit that chord marker in the song editor.</p>
         </div>
 
         {/* Lyrics */}

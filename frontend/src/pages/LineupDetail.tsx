@@ -8,9 +8,9 @@ import LyricsPlayer from '../components/LyricsPlayer';
 import ChordSheet from '../components/ChordSheet';
 import LyricsScrollDock from '../components/LyricsScrollDock';
 import LyricsTextSizeControl from '../components/LyricsTextSizeControl';
+import KeyTransposeControl from '../components/KeyTransposeControl';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { formatDatePH } from '../utils/csv';
-import { transposeKey, ALL_KEYS } from '../utils/transpose';
 import useLyricsTextSize from '../utils/useLyricsTextSize';
 
 const SWIPE_DISTANCE = 70;
@@ -280,14 +280,6 @@ export default function LineupDetail() {
     goToLineupSong(-1);
   }
 
-  function handleTransposeUp() {
-    setCurrentKey(k => transposeKey(k, 1));
-  }
-
-  function handleTransposeDown() {
-    setCurrentKey(k => transposeKey(k, -1));
-  }
-
   function handleReset() {
     if (!activeSongDetail) return;
 
@@ -383,40 +375,17 @@ export default function LineupDetail() {
 
             {activeSongDetail && (
               <div className="card">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <span className="text-sm font-medium text-gray-600">Key:</span>
-                  <div className="flex items-center gap-2">
-                    <button onClick={handleTransposeDown}
-                      className="w-11 h-11 rounded-full bg-primary text-white font-bold hover:bg-primary-dark transition-colors">
-                      −
-                    </button>
-                    <span className="w-10 text-center font-bold text-lg text-primary">{currentKey}</span>
-                    <button onClick={handleTransposeUp}
-                      className="w-11 h-11 rounded-full bg-primary text-white font-bold hover:bg-primary-dark transition-colors">
-                      +
-                    </button>
-                  </div>
-
-                  <select
-                    value={currentKey}
-                    onChange={e => setCurrentKey(e.target.value)}
-                    className="input-field w-auto text-sm"
-                  >
-                    {ALL_KEYS.map(k => (
-                      <option key={k} value={k}>{k}</option>
-                    ))}
-                  </select>
-
-                  <button onClick={handleReset}
-                    className="text-xs text-gray-500 hover:text-primary underline">
-                    Reset
-                  </button>
-
-                  <span className="text-xs text-gray-400">
-                    Original: <strong>{activeSongDetail.original_key}</strong>
-                  </span>
+                <div className="lyrics-settings">
+                  <KeyTransposeControl
+                    currentKey={currentKey}
+                    originalKey={activeSongDetail.original_key}
+                    resetKey={activeLineupSong?.song.key_override || activeSongDetail.current_key || activeSongDetail.original_key}
+                    onChange={setCurrentKey}
+                    onReset={handleReset}
+                  />
                   <LyricsTextSizeControl size={lyricsTextSize} onChange={setLyricsTextSize} />
                 </div>
+                <p className="lyrics-settings-note">The playing key transposes every chord. Use the chord guide in fullscreen to compare original chords with the chords to play.</p>
               </div>
             )}
 

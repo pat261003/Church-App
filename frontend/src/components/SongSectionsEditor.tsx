@@ -387,7 +387,7 @@ function ChordContentEditor({ value, onChange }: { value: string; onChange: (val
         value={value}
         onChange={event => onChange(event.target.value)}
         rows={10}
-        className="input-field font-mono text-lg leading-8 min-h-[52dvh] max-h-[68dvh]"
+        className="input-field chord-content-textarea font-mono text-lg leading-8"
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
@@ -533,9 +533,9 @@ function SortableSection({
               <h3 className="font-semibold text-church-navy break-words">{section.section_type || 'Untitled section'}</h3>
               <p className="text-xs text-gray-500 mt-1 line-clamp-2">{lyricPreview}</p>
             </div>
-            {sectionMode === 'edit' && <div className="flex gap-2">
-              <button type="button" className="btn-secondary text-sm" onClick={onEdit}>Edit section</button>
-              <button type="button" className="btn-danger text-sm" onClick={onRemove}>Remove</button>
+            {sectionMode === 'edit' && <div className="flex gap-2 flex-wrap">
+              <button type="button" className="btn-secondary text-xs" onClick={onEdit}>Edit section</button>
+              <button type="button" className="btn-quiet-danger" onClick={onRemove}>Remove</button>
             </div>}
           </div>
           <div className="mt-3">

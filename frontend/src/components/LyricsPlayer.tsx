@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchSong } from '../api/songs';
 import { Song } from '../types';
-import { ALL_KEYS } from '../utils/transpose';
 import ChordSheet from './ChordSheet';
 import { extractChordNames, transposeChordName } from '../utils/chordSheet';
 import { lockDocumentScroll } from '../utils/bodyScrollLock';
 import useLyricsTextSize from '../utils/useLyricsTextSize';
 import LyricsTextSizeControl from './LyricsTextSizeControl';
+import KeyTransposeControl from './KeyTransposeControl';
 import './LyricsPlayer.css';
 
 type Entry = { id: string; key?: string | null };
@@ -17,6 +17,7 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
   const [index, setIndex] = useState(Math.max(0, initialIndex));
   const [song, setSong] = useState(initialSong);
   const [key, setKey] = useState(initialKey);
+  const [resetKey, setResetKey] = useState(initialKey || initialSong.current_key || initialSong.original_key);
   const [chords, setChords] = useState(true);
   const [preview, setPreview] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -81,7 +82,9 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
       const data = await fetchSong(playlist[next].id);
       if (request.current !== token) return;
       setSong(data);
-      setKey(playlist[next].key || data.current_key || data.original_key);
+      const nextKey = playlist[next].key || data.current_key || data.original_key;
+      setKey(nextKey);
+      setResetKey(nextKey);
       setIndex(next);
       if (scroller.current) scroller.current.scrollTop = 0;
       previousScroll.current = 0;
@@ -129,14 +132,14 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
           <p className="player-meta">Song {index + 1} of {playlist.length} · Key {key}</p>
           <h1>{song.title}</h1>
           {song.artist && <p className="player-meta">{song.artist}</p>}
-          <p className="player-meta">Swipe left / right to change songs. Scroll up to show controls.</p>
+          <p className="player-meta">Swipe left or right to change songs. Use Show controls to change key, chords, or text size.</p>
           {loading && <p role="status">Loading next song…</p>}
           {error && <p role="alert">{error}</p>}
-          {preview && <aside className="player-preview" aria-label="Musician chord preview">
-            <h2>Musician chord preview · {key}</h2>
-            {sections.map((section, i) => <div key={i}>
+          {preview && <aside className="player-preview" aria-label="Original and playing chord guide">
+            <h2>Chord guide · original {song.original_key} → play in {key}</h2>
+            {sections.map((section, i) => <div key={i} className="player-chord-guide-section">
               <strong>{section.section_type}</strong>
-              <p>{section.chords.map(chord => transposeChordName(chord, song.original_key, key)).join('  ·  ') || 'No chords entered'}</p>
+              <p>{section.chords.map(chord => `${chord} → ${transposeChordName(chord, song.original_key, key)}`).join('   ·   ') || 'No chords entered'}</p>
             </div>)}
           </aside>}
           {sections.length === 0 && <p>No lyrics have been entered for this song.</p>}
@@ -147,22 +150,37 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
         </main>
       </div>
       <div className="player-menu-toggle">
-        <button onClick={() => menu ? setMenu(false) : revealControls()} aria-expanded={menu} aria-controls="player-controls">{menu ? 'Hide controls' : 'Show controls'}</button>
-        <button onClick={onClose}>Exit fullscreen</button>
+        <button className="player-exit-button" onClick={onClose}>Exit fullscreen</button>
+        <button className="player-controls-toggle" onClick={() => menu ? setMenu(false) : revealControls()} aria-expanded={menu} aria-controls="player-controls">{menu ? 'Hide controls' : 'Show controls'}</button>
       </div>
       {menu && <nav id="player-controls" className="player-controls" aria-label="Lyrics controls" onPointerDown={revealControls}>
-        <button disabled={loading || playlist.length < 2} onClick={() => void move(-1)}>← Previous</button>
-        <button disabled={loading || playlist.length < 2} onClick={() => void move(1)}>Next →</button>
-        <label>Key <select value={key} onChange={e => setKey(e.target.value)}>{ALL_KEYS.map(value => <option key={value}>{value}</option>)}</select></label>
-        <button aria-pressed={chords} onClick={() => setChords(value => !value)}>{chords ? 'With chords' : 'Lyrics only'}</button>
-        <button aria-pressed={preview} onClick={() => {
-          setPreview(value => !value);
-          setPlaying(false);
-          scroller.current?.scrollTo({ top: 0 });
-        }}>Chord preview</button>
+        <section className="player-control-group player-song-navigation" aria-label="Song navigation">
+          <span className="player-control-title">Change song</span>
+          <div className="player-song-navigation-row">
+            <button disabled={loading || playlist.length < 2} onClick={() => void move(-1)}>← Previous</button>
+            <span>Song {index + 1} of {playlist.length}</span>
+            <button disabled={loading || playlist.length < 2} onClick={() => void move(1)}>Next →</button>
+          </div>
+        </section>
+        <KeyTransposeControl currentKey={key} originalKey={song.original_key} resetKey={resetKey} onChange={setKey} onReset={() => setKey(resetKey)} compact />
+        <section className="player-control-group player-display-controls" aria-label="Lyrics display">
+          <span className="player-control-title">Lyrics display</span>
+          <label className="player-switch">
+            <input type="checkbox" checked={chords} onChange={event => setChords(event.target.checked)} />
+            <span>Show chords</span>
+          </label>
+          <button className="player-preview-toggle" aria-pressed={preview} onClick={() => {
+            setPreview(value => !value);
+            setPlaying(false);
+            scroller.current?.scrollTo({ top: 0 });
+          }}>{preview ? 'Hide chord guide' : 'Show chord guide'}</button>
+        </section>
         <LyricsTextSizeControl size={size} onChange={setSize} />
-        <button disabled={loading} aria-pressed={playing} onClick={() => setPlaying(value => !value)}>{playing ? 'Pause' : 'Auto-scroll'}</button>
-        <label className="player-speed">Speed {speed} px/s <input type="range" min="1" max="75" step="1" value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Auto-scroll speed in pixels per second" /></label>
+        <section className="player-control-group player-autoscroll-controls" aria-label="Auto-scroll settings">
+          <span className="player-control-title">Auto-scroll</span>
+          <button className="player-autoscroll-toggle" disabled={loading} aria-pressed={playing} onClick={() => setPlaying(value => !value)}>{playing ? 'Pause scrolling' : 'Start auto-scroll'}</button>
+          <label className="player-speed"><span>Speed · {speed} px/s</span><input type="range" min="1" max="75" step="1" value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Auto-scroll speed in pixels per second" /></label>
+        </section>
       </nav>}
     </dialog>
   );

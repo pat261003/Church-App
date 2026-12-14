@@ -34,16 +34,16 @@ export default function LyricsScrollDock({
 
   if (!open) {
     return (
-      <button type="button" className="no-print floating-scroll-reveal" onClick={() => { setOpen(true); markActive(); }}>
-        Show scroll controls
+      <button type="button" className="no-print floating-scroll-reveal" onClick={() => { setOpen(true); markActive(); }} aria-expanded="false" aria-label="Show auto-scroll controls" title="Show auto-scroll controls">
+        <span aria-hidden="true">↕</span><span>Scroll</span>
       </button>
     );
   }
 
   return (
-    <div className="no-print floating-scroll-controls" onPointerDown={markActive}>
+    <div className="no-print floating-scroll-controls" onPointerDown={markActive} role="group" aria-label="Auto-scroll controls">
       <button type="button" className="floating-scroll-hide" onClick={() => setOpen(false)} aria-label="Hide scroll controls" title="Hide scroll controls">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m7 10 5 5 5-5" /></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" d="m7 7 10 10M17 7 7 17" /></svg>
       </button>
       <button type="button" onClick={decreaseSpeed} aria-label="Decrease scroll speed" title="Slower">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" d="M5 12h14" /></svg>
@@ -58,7 +58,7 @@ export default function LyricsScrollDock({
       <button type="button" onClick={increaseSpeed} aria-label="Increase scroll speed" title="Faster">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>
       </button>
-      <span className="floating-scroll-speed"><strong>{scrollSpeed}</strong><small>px/s</small></span>
+      <span className="floating-scroll-speed" aria-live="polite"><strong>{scrollSpeed}</strong><small>px/s</small></span>
     </div>
   );
 }

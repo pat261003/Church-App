@@ -383,6 +383,8 @@ export default function LineupForm({
   const [reorderMode, setReorderMode] = useState(false);
   const [sectionDraft, setSectionDraft] = useState<{ section: SortableLineupSection; index: number | null } | null>(null);
   const [songDraft, setSongDraft] = useState<{ song: SortableLineupSong; sectionIndex: number; songIndex: number | null } | null>(null);
+  const [songSearch, setSongSearch] = useState('');
+  const [songSearchTouched, setSongSearchTouched] = useState(false);
 
   const [sections, setSections] = useState<SortableLineupSection[]>(
     initialData?.sections?.length
@@ -408,6 +410,12 @@ export default function LineupForm({
       .catch(() => toast.error('Failed to load songs'))
       .finally(() => setLoadingSongs(false));
   }, []);
+
+  useEffect(() => {
+    if (!songDraft?.song.song_id || songSearchTouched) return;
+    const selected = songs.find(song => song.id === songDraft.song.song_id);
+    if (selected) setSongSearch(selected.title);
+  }, [songDraft?.song.song_id, songs, songSearchTouched]);
 
   useEffect(() => {
     if (isEditing) return;
@@ -469,11 +477,16 @@ export default function LineupForm({
       return;
     }
 
+    setSongSearch('');
+    setSongSearchTouched(false);
     setSongDraft({ song: createSongItem('', sections[sectionIndex].songs.length), sectionIndex, songIndex: null });
   }
 
   function openSongEditor(sectionIndex: number, songIndex: number) {
-    setSongDraft({ song: { ...sections[sectionIndex].songs[songIndex] }, sectionIndex, songIndex });
+    const song = { ...sections[sectionIndex].songs[songIndex] };
+    setSongSearch(songs.find(item => item.id === song.song_id)?.title || '');
+    setSongSearchTouched(false);
+    setSongDraft({ song, sectionIndex, songIndex });
   }
 
   function saveSongDraft(event: FormEvent<HTMLFormElement>) {
@@ -487,6 +500,8 @@ export default function LineupForm({
       return { ...section, songs: reorderSongs(nextSongs) };
     }));
     setSongDraft(null);
+    setSongSearch('');
+    setSongSearchTouched(false);
   }
 
   function removeSongFromSection(sectionIndex: number, songIndex: number) {
@@ -738,14 +753,14 @@ export default function LineupForm({
 
             {sections.map((section, sectionIndex) => (
               <div key={getSectionDragId(section, sectionIndex)} className="border border-church-border rounded-xl p-3 sm:p-4 bg-white flex flex-col gap-3">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="font-semibold text-church-navy break-words">{section.section_name || 'Untitled section'}</h3>
                     <p className="text-xs text-gray-500 mt-1">{section.songs.length} song{section.songs.length === 1 ? '' : 's'}</p>
                   </div>
-                  <div className="flex gap-2 shrink-0">
-                    <button type="button" className="btn-secondary text-sm" onClick={() => openSectionEditor(sectionIndex)}>Edit section</button>
-                    <button type="button" className="btn-danger text-sm" onClick={() => removeSection(sectionIndex)}>Remove</button>
+                  <div className="flex gap-2 flex-wrap">
+                    <button type="button" className="btn-secondary text-xs" onClick={() => openSectionEditor(sectionIndex)}>Edit section</button>
+                    <button type="button" className="btn-quiet-danger" onClick={() => removeSection(sectionIndex)}>Remove</button>
                   </div>
                 </div>
 
@@ -754,7 +769,7 @@ export default function LineupForm({
                     <p className="text-xs text-gray-400 py-2">No songs added in this section yet.</p>
                   ) : (
                     section.songs.map((song, songIndex) => (
-                      <div key={getSongDragId(song, songIndex)} className="bg-church-lightblue rounded-lg p-3 flex items-center justify-between gap-3">
+                      <div key={getSongDragId(song, songIndex)} className="bg-church-lightblue rounded-lg p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-semibold text-church-navy break-words">{getSongTitle(song.song_id, songs)}</p>
                           <p className="text-xs text-gray-500 break-words mt-1">
@@ -763,9 +778,9 @@ export default function LineupForm({
                             {song.song_link ? ' · Link added' : ''}
                           </p>
                         </div>
-                        <div className="flex gap-2 shrink-0">
-                          <button type="button" className="btn-secondary text-sm" onClick={() => openSongEditor(sectionIndex, songIndex)}>Edit</button>
-                          <button type="button" className="btn-danger text-sm" onClick={() => removeSongFromSection(sectionIndex, songIndex)}>Remove</button>
+                        <div className="flex gap-2 flex-wrap">
+                          <button type="button" className="btn-secondary text-xs" onClick={() => openSongEditor(sectionIndex, songIndex)}>Edit</button>
+                          <button type="button" className="btn-quiet-danger" onClick={() => removeSongFromSection(sectionIndex, songIndex)}>Remove</button>
                         </div>
                       </div>
                     ))
@@ -803,14 +818,57 @@ export default function LineupForm({
         </div>
       </form>
     </AppDialog>}
-    {songDraft && <AppDialog title={songDraft.songIndex === null ? 'Add song to lineup' : 'Edit lineup song'} onClose={() => setSongDraft(null)}>
+    {songDraft && <AppDialog title={songDraft.songIndex === null ? 'Add song to lineup' : 'Edit lineup song'} onClose={() => { setSongDraft(null); setSongSearch(''); setSongSearchTouched(false); }}>
       <form onSubmit={saveSongDraft} className="flex flex-col gap-4">
         <div>
-          <label htmlFor="lineup-song-select" className="block text-sm font-medium text-gray-600 mb-1">Song</label>
-          <select id="lineup-song-select" autoFocus value={songDraft.song.song_id} onChange={e => setSongDraft(current => current ? { ...current, song: { ...current.song, song_id: e.target.value } } : current)} className="input-field">
-            <option value="">Choose a song</option>
-            {songs.map(song => <option key={song.id} value={song.id}>{song.title} {song.original_key ? `(${song.original_key})` : ''}</option>)}
-          </select>
+          <label htmlFor="lineup-song-search" className="block text-sm font-semibold text-gray-700 mb-1">Find a song</label>
+          <input
+            id="lineup-song-search"
+            type="search"
+            autoFocus
+            disabled={loadingSongs}
+            value={songSearch}
+            onChange={event => {
+              const value = event.target.value;
+              setSongSearch(value);
+              setSongSearchTouched(true);
+              setSongDraft(current => {
+                if (!current) return current;
+                const selected = songs.find(song => song.id === current.song.song_id);
+                const keepSelection = selected?.title.toLocaleLowerCase() === value.trim().toLocaleLowerCase();
+                return keepSelection ? current : { ...current, song: { ...current.song, song_id: '' } };
+              });
+            }}
+            className="input-field w-full"
+            placeholder="Type the song title or artist"
+            aria-describedby="lineup-song-help"
+          />
+          <p id="lineup-song-help" className="mt-1 text-xs text-gray-500">Choose a result to add it to this lineup.</p>
+          <div className="lineup-song-search-results mt-2" role="listbox" aria-label="Matching songs">
+            {songs
+              .filter(song => `${song.title} ${song.artist || ''} ${song.tags || ''}`.toLocaleLowerCase().includes(songSearch.trim().toLocaleLowerCase()))
+              .slice(0, 8)
+              .map(song => (
+                <button
+                  type="button"
+                  key={song.id}
+                  role="option"
+                  aria-selected={songDraft.song.song_id === song.id}
+                  onClick={() => {
+                    setSongSearch(song.title);
+                    setSongSearchTouched(true);
+                    setSongDraft(current => current ? { ...current, song: { ...current.song, song_id: song.id } } : current);
+                  }}
+                  className={`lineup-song-search-result${songDraft.song.song_id === song.id ? ' is-selected' : ''}`}
+                >
+                  <span>{song.title}</span>
+                  <small>{song.artist || 'No artist'}{song.original_key ? ` · Key ${song.original_key}` : ''}</small>
+                </button>
+              ))}
+            {songs.length === 0 && <p className="rounded-lg bg-primary-light p-3 text-sm text-gray-600">{loadingSongs ? 'Loading songs…' : 'No songs are available yet.'}</p>}
+            {songs.length > 0 && !songs.some(song => `${song.title} ${song.artist || ''} ${song.tags || ''}`.toLocaleLowerCase().includes(songSearch.trim().toLocaleLowerCase())) && <p className="rounded-lg bg-primary-light p-3 text-sm text-gray-600">No matching song. Try another title.</p>}
+          </div>
+          {songDraft.song.song_id && <p className="mt-2 text-sm font-semibold text-primary">Selected: {getSongTitle(songDraft.song.song_id, songs)}</p>}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -827,8 +885,8 @@ export default function LineupForm({
           <input id="lineup-song-notes" value={songDraft.song.notes || ''} onChange={e => setSongDraft(current => current ? { ...current, song: { ...current.song, notes: e.target.value } } : current)} className="input-field" placeholder="Optional" />
         </div>
         <div className="form-actions">
-          <button type="submit" className="btn-primary">Save song details</button>
-          <button type="button" className="btn-secondary" onClick={() => setSongDraft(null)}>Cancel</button>
+          <button type="submit" className="btn-primary" disabled={loadingSongs || !songDraft.song.song_id}>{songDraft.songIndex === null ? 'Add song' : 'Save song'}</button>
+          <button type="button" className="btn-secondary" onClick={() => { setSongDraft(null); setSongSearch(''); setSongSearchTouched(false); }}>Cancel</button>
         </div>
       </form>
     </AppDialog>}

@@ -22,8 +22,12 @@ export default function ChordSheet({
         <div key={rowIndex} className="chord-sheet__line">
           {row.pieces.map((piece, pieceIndex) => (
             <span key={pieceIndex} className="chord-sheet__piece">
-              {showChords && piece.chord && <span className="chord-sheet__chord">{fromKey && toKey ? transposeChordName(piece.chord, fromKey, toKey) : piece.chord}</span>}
-              <span className="chord-sheet__lyric">{piece.lyric || (piece.chord ? '\u00a0' : '')}</span>
+              {showChords && (
+                <span className={`chord-sheet__chord${piece.chord ? '' : ' is-empty'}`}>
+                  {piece.chord && fromKey && toKey ? transposeChordName(piece.chord, fromKey, toKey) : piece.chord || '\u00a0'}
+                </span>
+              )}
+              <span className="chord-sheet__lyric">{piece.lyric || '\u00a0'}</span>
             </span>
           ))}
         </div>
