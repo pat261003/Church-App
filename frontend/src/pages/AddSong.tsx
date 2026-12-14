@@ -20,6 +20,8 @@ export default function AddSong() {
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
+    // Ignore submit events from nested dialog forms rendered through React portals.
+    if (e.target !== e.currentTarget) return;
     e.preventDefault();
     if (!title.trim()) return toast.error('Song title is required');
     const completedSections = sections.filter(section => section.section_type.trim() && section.content.trim());

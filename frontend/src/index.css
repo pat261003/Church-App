@@ -343,7 +343,7 @@ html[data-theme='dark'] .chord-color-choice--rose { background: #f9a8d4 !importa
 .lineup-song-search-result:hover, .lineup-song-search-result.is-selected { background: rgb(var(--color-primary-light)); }
 .lineup-song-search-result span { font-size: 14px; font-weight: 750; }
 .lineup-song-search-result small { color: rgb(var(--color-muted)); font-size: 11px; }
-.song-sections-toolbar { position: sticky; top: 0; z-index: 4; padding: 10px 0; background: rgb(var(--color-surface)); border-bottom: 1px solid rgb(var(--color-church-border)); }
+.song-sections-toolbar { padding: 10px 0; background: rgb(var(--color-surface)); border-bottom: 1px solid rgb(var(--color-church-border)); }
 .sled-race-tracklist { display: flex; flex-direction: column; gap: 9px; max-height: 58dvh; overflow-y: auto; padding: 2px 2px 2px 0; }
 .sled-race-lane { display: grid; grid-template-columns: minmax(72px, 30%) minmax(0, 1fr); align-items: center; gap: 8px; }
 .sled-race-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; color: rgb(var(--color-church-navy)); }

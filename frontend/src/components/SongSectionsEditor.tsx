@@ -620,13 +620,17 @@ export default function SongSectionsEditor({
 
   function saveSection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // AppDialog is a React portal, so its submit event can otherwise reach the parent song form.
+    event.stopPropagation();
     if (!sectionDraft?.section_type.trim()) return toast.error('Section name is required');
     if (!sectionDraft.content.trim()) return toast.error('Add lyrics or chords before saving this section');
     const saved = { ...sectionDraft, section_type: sectionDraft.section_type.trim(), content: normalizeSongTextPreserveSpacing(sectionDraft.content) };
-    const nextSections = editingSectionIndex === null
-      ? [...sections, { ...saved, section_order: sections.length }]
-      : sections.map((section, index) => index === editingSectionIndex ? saved : section);
-    setSections(reorderSections(nextSections));
+    setSections(previous => {
+      const nextSections = editingSectionIndex === null
+        ? [...previous, { ...saved, section_order: previous.length }]
+        : previous.map((section, index) => index === editingSectionIndex ? saved : section);
+      return reorderSections(nextSections);
+    });
     setNewSectionName(saved.section_type);
     setSectionDraft(null);
     setEditingSectionIndex(null);

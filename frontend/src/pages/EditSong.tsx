@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent, type SetStateAction } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { fetchSong, updateSong } from '../api/songs';
@@ -13,7 +13,6 @@ export default function EditSong() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [song, setSong] = useState<Song | null>(null);
 
   const [title, setTitle] = useState('');
@@ -21,11 +20,6 @@ export default function EditSong() {
   const [artist, setArtist] = useState('');
   const [tags, setTags] = useState('');
   const [sections, setSections] = useState<SongSection[]>([]);
-
-  function updateSections(next: SetStateAction<SongSection[]>) {
-    setSections(next);
-    setSaved(false);
-  }
 
   useEffect(() => {
     if (!id) return;
@@ -44,6 +38,8 @@ export default function EditSong() {
   }, [id]);
 
   async function handleSubmit(e: FormEvent) {
+    // Ignore submit events from nested dialog forms rendered through React portals.
+    if (e.target !== e.currentTarget) return;
     e.preventDefault();
     if (!title.trim()) return toast.error('Title is required');
     if (!id) return;
@@ -51,7 +47,7 @@ export default function EditSong() {
 
     setSubmitting(true);
     try {
-      const updated = await updateSong(id, {
+      await updateSong(id, {
         title: title.trim(),
         original_key: originalKey,
         current_key: originalKey,
@@ -62,10 +58,8 @@ export default function EditSong() {
           section_order: index,
         })),
       });
-      setSong(updated);
-      setSections(withClientIds(updated.sections));
-      setSaved(true);
-      toast.success('Song saved. Review the sections or choose View Song when ready.');
+      toast.success('Song saved');
+      navigate(`/songs/${id}`, { replace: true });
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(msg || 'Failed to update song');
@@ -87,7 +81,7 @@ export default function EditSong() {
             <label htmlFor="song-title" className="text-sm font-medium text-gray-600 mb-1 block">Title</label>
             <input id="song-title"
               value={title}
-              onChange={e => { setTitle(e.target.value); setSaved(false); }}
+              onChange={e => setTitle(e.target.value)}
               className="input-field"
             />
           </div>
@@ -97,7 +91,7 @@ export default function EditSong() {
               <label htmlFor="song-key" className="text-sm font-medium text-gray-600 mb-1 block">Key</label>
             <select id="song-key"
                 value={originalKey}
-                onChange={e => { setOriginalKey(e.target.value); setSaved(false); }}
+                onChange={e => setOriginalKey(e.target.value)}
                 className="input-field"
               >
                 {ALL_KEYS.map(k => <option key={k} value={k}>{k}</option>)}
@@ -108,7 +102,7 @@ export default function EditSong() {
               <label htmlFor="song-artist" className="text-sm font-medium text-gray-600 mb-1 block">Artist</label>
             <input id="song-artist"
                 value={artist}
-                onChange={e => { setArtist(e.target.value); setSaved(false); }}
+                onChange={e => setArtist(e.target.value)}
                 className="input-field"
                 placeholder="Optional"
               />
@@ -119,19 +113,14 @@ export default function EditSong() {
             <label htmlFor="song-tags" className="text-sm font-medium text-gray-600 mb-1 block">Tags</label>
             <input id="song-tags"
               value={tags}
-              onChange={e => { setTags(e.target.value); setSaved(false); }}
+              onChange={e => setTags(e.target.value)}
               className="input-field"
               placeholder="Worship, Hymn..."
             />
           </div>
         </div>
 
-        <SongSectionsEditor sections={sections} setSections={updateSections} saveActionLabel="Save Changes" />
-
-        {saved && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">
-          <span>All song changes are saved. You can continue editing or view the saved song.</span>
-          <button type="button" className="btn-secondary" onClick={() => navigate(`/songs/${id}`)}>View Song</button>
-        </div>}
+        <SongSectionsEditor sections={sections} setSections={setSections} saveActionLabel="Save Changes" />
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={submitting} className="btn-primary min-w-0 flex-1">
