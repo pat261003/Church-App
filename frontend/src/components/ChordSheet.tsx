@@ -22,7 +22,7 @@ export default function ChordSheet({
       {rows.map((row, rowIndex) => row.blank ? (
         <div key={rowIndex} className="chord-sheet__blank" aria-hidden="true">&nbsp;</div>
       ) : (
-        <div key={rowIndex} className="chord-sheet__line">
+        <div key={rowIndex} className={`chord-sheet__line${row.pieces.length > 0 && row.pieces.every(piece => !piece.lyric.trim()) ? ' is-chord-only' : ''}`}>
           {row.pieces.map((piece, pieceIndex) => (
             <span key={pieceIndex} className="chord-sheet__piece">
               {showChords && (

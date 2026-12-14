@@ -16,6 +16,7 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import { formatTimePH, getTodayDate } from '../utils/csv';
 import { ATTENDANCE_GROUPS, getAttendanceGroupCounts } from '../utils/attendanceGroups';
 import AppDialog from '../components/AppDialog';
+import { rankSearchResults } from '../utils/searchRanking';
 
 type ScheduleNoticeState = {
   name: string;
@@ -288,21 +289,13 @@ export default function Attendance() {
     }
   }
 
-  const filtered = records.filter(r =>
-    r.full_name.toLowerCase().includes(search.toLowerCase()) ||
-    (r.ministry_group || '').toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = search.trim()
+    ? rankSearchResults(records, search, record => [record.full_name, record.ministry_group || ''], record => record.full_name)
+    : records;
 
-  const attendeeSuggestions = knownAttendees
-    .filter(attendee => {
-      const typedName = normalizeText(fullName);
-      const attendeeName = normalizeText(attendee.full_name);
-
-      if (!typedName) return true;
-
-      return attendeeName.includes(typedName);
-    })
-    .slice(0, 8);
+  const attendeeSuggestions = fullName.trim()
+    ? rankSearchResults(knownAttendees, fullName, attendee => [attendee.full_name], attendee => attendee.full_name).slice(0, 8)
+    : [];
 
   const groupCounts = getAttendanceGroupCounts(records);
 
@@ -405,7 +398,7 @@ export default function Attendance() {
               />
 
               <datalist id="known-attendee-names">
-                {knownAttendees.map(attendee => (
+                {attendeeSuggestions.map(attendee => (
                   <option key={attendee.id} value={attendee.full_name} />
                 ))}
               </datalist>

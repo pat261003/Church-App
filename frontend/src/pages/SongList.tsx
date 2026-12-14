@@ -6,6 +6,7 @@ import { Song } from '../types';
 import ConfirmModal from '../components/ConfirmModal';
 import LoadError from '../components/LoadError';
 import LoadingSpinner from '../components/LoadingSpinner';
+import { rankSearchResults } from '../utils/searchRanking';
 
 export default function SongList() {
   const [songs, setSongs] = useState<Song[]>([]);
@@ -25,7 +26,7 @@ export default function SongList() {
     const timer = window.setTimeout(async () => {
       try {
         const data = await (search.trim() ? searchSongs(search.trim()) : fetchSongs());
-        if (!stale) setSongs(data);
+        if (!stale) setSongs(rankSearchResults(data, search, song => [song.title, song.artist || '', song.tags || ''], song => song.title));
       } catch {
         if (!stale) setError('Songs could not be loaded');
       } finally {

@@ -34,9 +34,9 @@
 .player-chords-toggle[aria-pressed=true] { background: #1d4ed8; border-color: #60a5fa; }
 .player-preview-toggle[aria-pressed=true] { background: #334155; border-color: #93c5fd; }
 .player-controls-toggle { align-self: center; width: min(100%, 220px); min-height: 34px !important; padding: 5px 12px !important; border-color: #536784 !important; border-radius: 999px !important; background: #26364d !important; color: #e2e8f0 !important; font-size: 12px !important; }
-.lyrics-player .floating-scroll-dock button { min-height: 26px; padding: 0; }
+.lyrics-player .floating-scroll-dock button { min-height: 30px; padding: 0; }
 .lyrics-player .floating-scroll-dock .floating-scroll-actions button { min-height: 32px; }
-.lyrics-player .floating-scroll-dock .chord-color-choice { min-height: 40px; }
+.lyrics-player .floating-scroll-dock .chord-color-choice { width: 30px; min-width: 30px; min-height: 30px; }
 @media (max-width: 767px) {
   .player-content { padding: 12px 10px 18px; }
   .player-content h1 { font-size: 1.35em; }

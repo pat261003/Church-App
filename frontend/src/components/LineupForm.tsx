@@ -20,6 +20,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { fetchSongs } from '../api/songs';
 import { LineupSection, ServiceLineupInput, Song } from '../types';
 import AppDialog from './AppDialog';
+import { rankSearchResults } from '../utils/searchRanking';
 
 const DEFAULT_SECTIONS = ['Opening Song', 'Fast Song', 'Slow Song'];
 const OPTIONAL_SECTIONS = [
@@ -845,8 +846,7 @@ export default function LineupForm({
           />
           <p id="lineup-song-help" className="mt-1 text-xs text-gray-500">Choose a result to add it to this lineup.</p>
           <div className="lineup-song-search-results mt-2" role="listbox" aria-label="Matching songs">
-            {songs
-              .filter(song => `${song.title} ${song.artist || ''} ${song.tags || ''}`.toLocaleLowerCase().includes(songSearch.trim().toLocaleLowerCase()))
+            {rankSearchResults(songs, songSearch, song => [song.title, song.artist || '', song.tags || ''], song => song.title)
               .slice(0, 8)
               .map(song => (
                 <button
@@ -866,7 +866,7 @@ export default function LineupForm({
                 </button>
               ))}
             {songs.length === 0 && <p className="rounded-lg bg-primary-light p-3 text-sm text-gray-600">{loadingSongs ? 'Loading songs…' : 'No songs are available yet.'}</p>}
-            {songs.length > 0 && !songs.some(song => `${song.title} ${song.artist || ''} ${song.tags || ''}`.toLocaleLowerCase().includes(songSearch.trim().toLocaleLowerCase())) && <p className="rounded-lg bg-primary-light p-3 text-sm text-gray-600">No matching song. Try another title.</p>}
+            {songs.length > 0 && rankSearchResults(songs, songSearch, song => [song.title, song.artist || '', song.tags || ''], song => song.title).length === 0 && <p className="rounded-lg bg-primary-light p-3 text-sm text-gray-600">No matching song. Try another title.</p>}
           </div>
           {songDraft.song.song_id && <p className="mt-2 text-sm font-semibold text-primary">Selected: {getSongTitle(songDraft.song.song_id, songs)}</p>}
         </div>

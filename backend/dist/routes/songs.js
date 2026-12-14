@@ -27,8 +27,8 @@ router.get('/search', async (req, res) => {
         const result = await (0, db_1.query)(`SELECT id, title, original_key, artist, tags
        FROM songs
        WHERE normalized_title ILIKE $1 OR artist ILIKE $1 OR tags ILIKE $1
-       ORDER BY title ASC
-       LIMIT 20`, [`%${String(q).toLowerCase().trim()}%`]);
+       ORDER BY CASE WHEN normalized_title ILIKE $2 THEN 0 ELSE 1 END, title ASC
+       LIMIT 20`, [`%${String(q).toLowerCase().trim()}%`, `${String(q).toLowerCase().trim()}%`]);
         return res.json(result.rows);
     }
     catch (err) {
