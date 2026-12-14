@@ -540,7 +540,9 @@ function SortableSection({
           </div>
           <div className="mt-3">
             {sectionMode === 'edit' ? (
-              <div className="rounded-xl border border-slate-200 bg-church-lightblue p-3 text-base leading-relaxed text-church-navy line-clamp-3 break-words">{lyricPreview}</div>
+              <div className="rounded-xl border border-slate-200 bg-church-lightblue p-3 text-base leading-relaxed text-church-navy break-words">
+                <ChordSheet content={section.content} />
+              </div>
             ) : <SavedLookPreview sections={[section]} mode={previewMode} />}
           </div>
         </div>
@@ -801,7 +803,7 @@ export default function SongSectionsEditor({
                 onClick={handleAutoSplitSong}
                 className="btn-primary text-sm flex-1 py-3"
               >
-                {hasExistingSongContent ? 'Update Sections from Full Song' : 'Auto Split to Sections'}
+                {hasExistingSongContent ? 'Apply sections to song form' : 'Apply split to song form'}
               </button>
 
               <button
@@ -871,7 +873,7 @@ export default function SongSectionsEditor({
           </div>
           <ChordContentEditor value={sectionDraft.content} onChange={value => setSectionDraft(current => current ? { ...current, content: value } : current)} />
           <div className="form-actions">
-            <button type="submit" className="btn-primary">Save section</button>
+            <button type="submit" className="btn-primary">Apply section</button>
             <button type="button" className="btn-secondary" onClick={() => { setSectionDraft(null); setEditingSectionIndex(null); }}>Cancel</button>
           </div>
         </form>

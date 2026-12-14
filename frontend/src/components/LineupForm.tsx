@@ -817,7 +817,7 @@ export default function LineupForm({
           <input id="lineup-section-name" autoFocus value={sectionDraft.section.section_name} onChange={e => setSectionDraft(current => current ? { ...current, section: { ...current.section, section_name: e.target.value } } : current)} className="input-field" placeholder="Opening song, Fast song..." />
         </div>
         <div className="form-actions">
-          <button type="submit" className="btn-primary">Save section</button>
+          <button type="submit" className="btn-primary">Apply section</button>
           <button type="button" className="btn-secondary" onClick={() => setSectionDraft(null)}>Cancel</button>
         </div>
       </form>
@@ -888,7 +888,7 @@ export default function LineupForm({
           <input id="lineup-song-notes" value={songDraft.song.notes || ''} onChange={e => setSongDraft(current => current ? { ...current, song: { ...current.song, notes: e.target.value } } : current)} className="input-field" placeholder="Optional" />
         </div>
         <div className="form-actions">
-          <button type="submit" className="btn-primary" disabled={loadingSongs || !songDraft.song.song_id}>{songDraft.songIndex === null ? 'Add song' : 'Save song'}</button>
+          <button type="submit" className="btn-primary" disabled={loadingSongs || !songDraft.song.song_id}>{songDraft.songIndex === null ? 'Add to lineup draft' : 'Apply song changes'}</button>
           <button type="button" className="btn-secondary" onClick={() => { setSongDraft(null); setSongSearch(''); setSongSearchTouched(false); }}>Cancel</button>
         </div>
       </form>
