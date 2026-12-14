@@ -551,9 +551,11 @@ function SortableSection({
 export default function SongSectionsEditor({
   sections,
   setSections,
+  saveActionLabel = 'Save Changes',
 }: {
   sections: SongSection[];
   setSections: Dispatch<SetStateAction<SongSection[]>>;
+  saveActionLabel?: string;
 }) {
   const [newSectionName, setNewSectionName] = useState('Verse 1');
   const [showPasteBox, setShowPasteBox] = useState(false);
@@ -635,6 +637,7 @@ export default function SongSectionsEditor({
     setNewSectionName(saved.section_type);
     setSectionDraft(null);
     setEditingSectionIndex(null);
+    toast.success(`Section updated in this form. Tap ${saveActionLabel} to save the song.`);
   }
 
   function addSection() {
@@ -703,7 +706,7 @@ export default function SongSectionsEditor({
       // Ignore localStorage errors.
     }
 
-    toast.success(`Updated ${parsed.length} section${parsed.length > 1 ? 's' : ''}`);
+    toast.success(`Sections updated in this form. Tap ${saveActionLabel} to save the song.`);
   }
 
   function handleDragEnd(event: DragEndEvent) {
@@ -735,6 +738,7 @@ export default function SongSectionsEditor({
           <p className="text-xs text-gray-400">
             Paste a copied chord sheet or add one verse at a time. Chords stay attached as lyrics wrap.
           </p>
+          <p className="text-xs font-medium text-primary">Changes are saved to the song when you tap {saveActionLabel} at the bottom.</p>
         </div>
 
         <div className="flex gap-2 flex-col sm:flex-row w-full sm:w-auto">

@@ -347,7 +347,11 @@ router.post(
   validate,
   async (req: Request, res: Response) => {
     try {
-      await deleteOldAttendanceRecords();
+      try {
+        await deleteOldAttendanceRecords();
+      } catch (cleanupError) {
+        console.warn('Could not clean up old attendance before registration:', cleanupError);
+      }
 
       const { full_name, attendance_date, contact_number, ministry_group, notes } = req.body;
       const normalized = normalizeName(full_name);

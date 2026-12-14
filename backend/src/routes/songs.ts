@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { body, param } from 'express-validator';
 import { validate } from '../middleware/validate';
-import { query } from '../db';
+import { query, withTransaction } from '../db';
 import { normalizeTitle } from '../utils/normalize';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from 'docx';
 
@@ -202,37 +202,41 @@ router.post(
       const { title, original_key, artist, tags, sections } = req.body;
       const normalized = normalizeTitle(title);
 
-      const existing = await query(
-        `SELECT id FROM songs WHERE normalized_title = $1`,
-        [normalized]
-      );
-      if (existing.rows.length > 0) {
+      const outcome = await withTransaction(async client => {
+        const existing = await client.query(
+          `SELECT id FROM songs WHERE normalized_title = $1`,
+          [normalized]
+        );
+        if (existing.rows.length > 0) return { conflict: true as const };
+
+        const songResult = await client.query(
+          `INSERT INTO songs (normalized_title, title, original_key, current_key, artist, tags)
+           VALUES ($1, $2, $3, $3, $4, $5)
+           RETURNING *`,
+          [normalized, title.trim(), original_key.trim(), artist?.trim() || null, tags?.trim() || null]
+        );
+        const song = songResult.rows[0];
+
+        for (const section of sections) {
+          await client.query(
+            `INSERT INTO song_sections (song_id, section_type, section_order, content)
+             VALUES ($1, $2, $3, $4)`,
+            [song.id, section.section_type.trim(), section.section_order, section.content]
+          );
+        }
+
+        const sectionsResult = await client.query(
+          `SELECT * FROM song_sections WHERE song_id = $1 ORDER BY section_order ASC`,
+          [song.id]
+        );
+
+        return { conflict: false as const, song: { ...song, sections: sectionsResult.rows } };
+      });
+
+      if (outcome.conflict) {
         return res.status(409).json({ error: `"${title.trim()}" already exists` });
       }
-
-      const songResult = await query(
-        `INSERT INTO songs (normalized_title, title, original_key, current_key, artist, tags)
-         VALUES ($1, $2, $3, $3, $4, $5)
-         RETURNING *`,
-        [normalized, title.trim(), original_key.trim(), artist?.trim() || null, tags?.trim() || null]
-      );
-
-      const song = songResult.rows[0];
-
-      for (const section of sections) {
-        await query(
-          `INSERT INTO song_sections (song_id, section_type, section_order, content)
-           VALUES ($1, $2, $3, $4)`,
-          [song.id, section.section_type.trim(), section.section_order, section.content]
-        );
-      }
-
-      const sectionsResult = await query(
-        `SELECT * FROM song_sections WHERE song_id = $1 ORDER BY section_order ASC`,
-        [song.id]
-      );
-
-      return res.status(201).json({ ...song, sections: sectionsResult.rows });
+      return res.status(201).json(outcome.song);
     } catch (err: unknown) {
       console.error(err);
       if ((err as { code?: string }).code === '23505') {
@@ -265,51 +269,61 @@ router.put(
       const { title, original_key, current_key, artist, tags, sections } = req.body;
       const normalized = normalizeTitle(title);
 
-      const conflict = await query(
-        `SELECT id FROM songs WHERE normalized_title = $1 AND id != $2`,
-        [normalized, id]
-      );
-      if (conflict.rows.length > 0) {
-        return res.status(409).json({ error: `"${title.trim()}" already exists` });
-      }
-
-      await query(
-        `UPDATE songs
-         SET normalized_title=$1, title=$2, original_key=$3, current_key=$4,
-             artist=$5, tags=$6, updated_at=NOW()
-         WHERE id=$7`,
-        [
-          normalized,
-          title.trim(),
-          original_key.trim(),
-          (current_key || original_key).trim(),
-          artist?.trim() || null,
-          tags?.trim() || null,
-          id,
-        ]
-      );
-
-      await query(`DELETE FROM song_sections WHERE song_id = $1`, [id]);
-
-      for (const section of sections) {
-        await query(
-          `INSERT INTO song_sections (song_id, section_type, section_order, content)
-           VALUES ($1, $2, $3, $4)`,
-          [id, section.section_type.trim(), section.section_order, section.content]
+      const outcome = await withTransaction(async client => {
+        const conflict = await client.query(
+          `SELECT id FROM songs WHERE normalized_title = $1 AND id != $2`,
+          [normalized, id]
         );
-      }
+        if (conflict.rows.length > 0) return { conflict: true as const, notFound: false as const };
 
-      const [songResult, sectionsResult] = await Promise.all([
-        query(`SELECT * FROM songs WHERE id = $1`, [id]),
-        query(
+        const songResult = await client.query(
+          `UPDATE songs
+           SET normalized_title=$1, title=$2, original_key=$3, current_key=$4,
+               artist=$5, tags=$6, updated_at=NOW()
+           WHERE id=$7
+           RETURNING *`,
+          [
+            normalized,
+            title.trim(),
+            original_key.trim(),
+            (current_key || original_key).trim(),
+            artist?.trim() || null,
+            tags?.trim() || null,
+            id,
+          ]
+        );
+        if (songResult.rows.length === 0) return { conflict: false as const, notFound: true as const };
+
+        await client.query(`DELETE FROM song_sections WHERE song_id = $1`, [id]);
+        for (const section of sections) {
+          await client.query(
+            `INSERT INTO song_sections (song_id, section_type, section_order, content)
+             VALUES ($1, $2, $3, $4)`,
+            [id, section.section_type.trim(), section.section_order, section.content]
+          );
+        }
+
+        const sectionsResult = await client.query(
           `SELECT * FROM song_sections WHERE song_id = $1 ORDER BY section_order ASC`,
           [id]
-        ),
-      ]);
+        );
+        return {
+          conflict: false as const,
+          notFound: false as const,
+          song: { ...songResult.rows[0], sections: sectionsResult.rows },
+        };
+      });
 
-      return res.json({ ...songResult.rows[0], sections: sectionsResult.rows });
-    } catch (err) {
+      if (outcome.conflict) {
+        return res.status(409).json({ error: `"${title.trim()}" already exists` });
+      }
+      if (outcome.notFound) return res.status(404).json({ error: 'Song not found' });
+      return res.json(outcome.song);
+    } catch (err: unknown) {
       console.error(err);
+      if ((err as { code?: string }).code === '23505') {
+        return res.status(409).json({ error: 'Song title already exists' });
+      }
       return res.status(500).json({ error: 'Failed to update song' });
     }
   }

@@ -118,7 +118,7 @@ export default function EditSong() {
           </div>
         </div>
 
-        <SongSectionsEditor sections={sections} setSections={setSections} />
+        <SongSectionsEditor sections={sections} setSections={setSections} saveActionLabel="Save Changes" />
 
         <div className="flex gap-3">
           <button type="submit" disabled={submitting} className="btn-primary flex-1">

@@ -1,12 +1,18 @@
 import { Router, Request, Response } from 'express';
 import { body, param } from 'express-validator';
 import { validate } from '../middleware/validate';
-import { query } from '../db';
+import { PoolClient } from 'pg';
+import { query, withTransaction } from '../db';
 
 const router = Router();
+type QueryExecutor = (text: string, params?: unknown[]) => Promise<{ rows: any[] }>;
 
-async function getLineupById(id: string) {
-  const lineupResult = await query(
+function clientExecutor(client: PoolClient): QueryExecutor {
+  return (text, params) => client.query(text, params as any[]);
+}
+
+async function getLineupById(id: string, execute: QueryExecutor = query) {
+  const lineupResult = await execute(
     `SELECT * FROM service_lineups WHERE id = $1`,
     [id]
   );
@@ -17,14 +23,14 @@ async function getLineupById(id: string) {
 
   const lineup = lineupResult.rows[0];
 
-  const sectionsResult = await query(
+  const sectionsResult = await execute(
     `SELECT * FROM service_lineup_sections
      WHERE lineup_id = $1
      ORDER BY section_order ASC`,
     [id]
   );
 
-  const songsResult = await query(
+  const songsResult = await execute(
     `SELECT 
         lss.id,
         lss.section_id,
@@ -131,52 +137,38 @@ router.post(
         });
       }
 
-      const lineupResult = await query(
-        `INSERT INTO service_lineups (title, service_date, song_leader, notes)
-         VALUES ($1, $2, $3, $4)
-         RETURNING *`,
-        [
-          title.trim(),
-          service_date,
-          song_leader.trim(),
-          notes?.trim() || null,
-        ]
-      );
-
-      const lineup = lineupResult.rows[0];
-
-      for (let sectionIndex = 0; sectionIndex < cleanSections.length; sectionIndex++) {
-        const section = cleanSections[sectionIndex];
-
-        const sectionResult = await query(
-          `INSERT INTO service_lineup_sections (lineup_id, section_name, section_order)
-           VALUES ($1, $2, $3)
+      const fullLineup = await withTransaction(async client => {
+        const lineupResult = await client.query(
+          `INSERT INTO service_lineups (title, service_date, song_leader, notes)
+           VALUES ($1, $2, $3, $4)
            RETURNING *`,
-          [lineup.id, section.section_name, sectionIndex]
+          [title.trim(), service_date, song_leader.trim(), notes?.trim() || null]
         );
+        const lineup = lineupResult.rows[0];
 
-        const savedSection = sectionResult.rows[0];
-
-        for (let songIndex = 0; songIndex < section.songs.length; songIndex++) {
-          const song = section.songs[songIndex];
-
-          await query(
-            `INSERT INTO service_lineup_songs
-               (section_id, song_id, song_order, key_override, song_link, notes)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-            [
-              savedSection.id,
-              song.song_id,
-              songIndex,
-              song.key_override?.trim() || null,
-              song.song_link?.trim() || null,
-              song.notes?.trim() || null,
-            ]
+        for (let sectionIndex = 0; sectionIndex < cleanSections.length; sectionIndex++) {
+          const section = cleanSections[sectionIndex];
+          const sectionResult = await client.query(
+            `INSERT INTO service_lineup_sections (lineup_id, section_name, section_order)
+             VALUES ($1, $2, $3)
+             RETURNING *`,
+            [lineup.id, section.section_name, sectionIndex]
           );
-        }
-      }
+          const savedSection = sectionResult.rows[0];
 
-      const fullLineup = await getLineupById(lineup.id);
+          for (let songIndex = 0; songIndex < section.songs.length; songIndex++) {
+            const song = section.songs[songIndex];
+            await client.query(
+              `INSERT INTO service_lineup_songs
+                 (section_id, song_id, song_order, key_override, song_link, notes)
+               VALUES ($1, $2, $3, $4, $5, $6)`,
+              [savedSection.id, song.song_id, songIndex, song.key_override?.trim() || null, song.song_link?.trim() || null, song.notes?.trim() || null]
+            );
+          }
+        }
+
+        return getLineupById(lineup.id, clientExecutor(client));
+      });
       return res.status(201).json(fullLineup);
     } catch (err) {
       console.error(err);
@@ -202,15 +194,6 @@ router.put(
       const { id } = req.params;
       const { title, service_date, song_leader, notes, sections } = req.body;
 
-      const existing = await query(
-        `SELECT id FROM service_lineups WHERE id = $1`,
-        [id]
-      );
-
-      if (existing.rows.length === 0) {
-        return res.status(404).json({ error: 'Lineup not found' });
-      }
-
       const cleanSections = sections
         .map((section: any, sectionIndex: number) => ({
           section_name: String(section.section_name || '').trim(),
@@ -227,61 +210,43 @@ router.put(
         });
       }
 
-      await query(
-        `UPDATE service_lineups
-         SET title = $1,
-             service_date = $2,
-             song_leader = $3,
-             notes = $4,
-             updated_at = NOW()
-         WHERE id = $5`,
-        [
-          title.trim(),
-          service_date,
-          song_leader.trim(),
-          notes?.trim() || null,
-          id,
-        ]
-      );
+      const outcome = await withTransaction(async client => {
+        const existing = await client.query(`SELECT id FROM service_lineups WHERE id = $1`, [id]);
+        if (existing.rows.length === 0) return { notFound: true as const };
 
-      await query(
-        `DELETE FROM service_lineup_sections WHERE lineup_id = $1`,
-        [id]
-      );
-
-      for (let sectionIndex = 0; sectionIndex < cleanSections.length; sectionIndex++) {
-        const section = cleanSections[sectionIndex];
-
-        const sectionResult = await query(
-          `INSERT INTO service_lineup_sections (lineup_id, section_name, section_order)
-           VALUES ($1, $2, $3)
-           RETURNING *`,
-          [id, section.section_name, sectionIndex]
+        await client.query(
+          `UPDATE service_lineups
+           SET title = $1, service_date = $2, song_leader = $3, notes = $4, updated_at = NOW()
+           WHERE id = $5`,
+          [title.trim(), service_date, song_leader.trim(), notes?.trim() || null, id]
         );
+        await client.query(`DELETE FROM service_lineup_sections WHERE lineup_id = $1`, [id]);
 
-        const savedSection = sectionResult.rows[0];
-
-        for (let songIndex = 0; songIndex < section.songs.length; songIndex++) {
-          const song = section.songs[songIndex];
-
-          await query(
-            `INSERT INTO service_lineup_songs
-               (section_id, song_id, song_order, key_override, song_link, notes)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-            [
-              savedSection.id,
-              song.song_id,
-              songIndex,
-              song.key_override?.trim() || null,
-              song.song_link?.trim() || null,
-              song.notes?.trim() || null,
-            ]
+        for (let sectionIndex = 0; sectionIndex < cleanSections.length; sectionIndex++) {
+          const section = cleanSections[sectionIndex];
+          const sectionResult = await client.query(
+            `INSERT INTO service_lineup_sections (lineup_id, section_name, section_order)
+             VALUES ($1, $2, $3)
+             RETURNING *`,
+            [id, section.section_name, sectionIndex]
           );
-        }
-      }
+          const savedSection = sectionResult.rows[0];
 
-      const fullLineup = await getLineupById(id);
-      return res.json(fullLineup);
+          for (let songIndex = 0; songIndex < section.songs.length; songIndex++) {
+            const song = section.songs[songIndex];
+            await client.query(
+              `INSERT INTO service_lineup_songs
+                 (section_id, song_id, song_order, key_override, song_link, notes)
+               VALUES ($1, $2, $3, $4, $5, $6)`,
+              [savedSection.id, song.song_id, songIndex, song.key_override?.trim() || null, song.song_link?.trim() || null, song.notes?.trim() || null]
+            );
+          }
+        }
+
+        return { notFound: false as const, lineup: await getLineupById(id, clientExecutor(client)) };
+      });
+      if (outcome.notFound) return res.status(404).json({ error: 'Lineup not found' });
+      return res.json(outcome.lineup);
     } catch (err) {
       console.error(err);
       return res.status(500).json({ error: 'Failed to update lineup' });

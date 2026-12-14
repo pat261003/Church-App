@@ -447,6 +447,7 @@ export default function LineupForm({
         : section));
     }
     setSectionDraft(null);
+    toast.success(`Section updated in this form. Tap ${submitLabel} to save the lineup.`);
   }
 
   function removeSection(sectionIndex: number) {
@@ -503,6 +504,7 @@ export default function LineupForm({
     setSongDraft(null);
     setSongSearch('');
     setSongSearchTouched(false);
+    toast.success(`Song updated in this form. Tap ${submitLabel} to save the lineup.`);
   }
 
   function removeSongFromSection(sectionIndex: number, songIndex: number) {
@@ -677,6 +679,7 @@ export default function LineupForm({
                 ? 'Drag sections or songs, or use the Move up and Move down buttons.'
                 : 'Add songs, leader keys, and optional song links.'}
             </p>
+            <p className="mt-1 text-xs font-medium text-primary">Changes are saved when you tap {submitLabel} at the bottom.</p>
           </div>
 
           <button

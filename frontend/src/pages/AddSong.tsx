@@ -22,7 +22,9 @@ export default function AddSong() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return toast.error('Song title is required');
-    if (sections.some(s => !s.content.trim())) return toast.error('All sections need content');
+    const completedSections = sections.filter(section => section.section_type.trim() && section.content.trim());
+    if (completedSections.length === 0) return toast.error('Add lyrics or chords to at least one section');
+    if (sections.some(section => section.content.trim() && !section.section_type.trim())) return toast.error('Name each section that has lyrics or chords');
 
     setSubmitting(true);
     try {
@@ -32,7 +34,7 @@ export default function AddSong() {
         current_key: originalKey,
         artist,
         tags,
-        sections: sections.map((section, index) => ({
+        sections: completedSections.map((section, index) => ({
           ...section,
           section_order: index,
         })),
@@ -104,7 +106,7 @@ export default function AddSong() {
         </div>
 
         {/* Sections */}
-        <SongSectionsEditor sections={sections} setSections={setSections} />
+        <SongSectionsEditor sections={sections} setSections={setSections} saveActionLabel="Save Song" />
 
         <div className="flex gap-3">
           <button type="submit" disabled={submitting} className="btn-primary flex-1">
