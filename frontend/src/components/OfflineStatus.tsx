@@ -1,12 +1,28 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { downloadLibrary, getDownloadState, subscribeDownloads } from '../utils/offlineLibrary';
+
+function showOfflineNotice(title = 'Internet unavailable') {
+  toast.custom(t => (
+    <div className="offline-toast" role="status" aria-live="polite">
+      <div className="min-w-0">
+        <strong>{title}</strong>
+        <p>Saved songs and lineups are still available on this device.</p>
+      </div>
+      <div className="offline-toast__actions">
+        <Link to="/songs" onClick={() => toast.dismiss(t.id)}>Songs</Link>
+        <Link to="/lineups" onClick={() => toast.dismiss(t.id)}>Lineups</Link>
+        <button type="button" aria-label="Dismiss offline notice" onClick={() => toast.dismiss(t.id)}>×</button>
+      </div>
+    </div>
+  ), { id: 'offline-status', duration: 8000, position: 'top-center' });
+}
 
 export default function OfflineStatus() {
   const status = useSyncExternalStore(subscribeDownloads, getDownloadState);
   const [online, setOnline] = useState(navigator.onLine);
   const [savedView, setSavedView] = useState(false);
-  const [shellReady, setShellReady] = useState(false);
   const [shellError, setShellError] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -14,14 +30,27 @@ export default function OfflineStatus() {
   useEffect(() => {
     let disposed = false;
     if ('serviceWorker' in navigator && import.meta.env.PROD) {
-      navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(() => {
-        if (!disposed) setShellReady(true);
-      }).catch(() => { if (!disposed) setShellError(true); });
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        if (!disposed) setShellError(true);
+      });
     }
     void downloadLibrary();
-    const connected = () => { setOnline(true); setSavedView(false); void downloadLibrary(); };
-    const disconnected = () => setOnline(false);
-    const saved = () => setSavedView(true);
+    if (!navigator.onLine) showOfflineNotice();
+    const connected = () => {
+      setOnline(true);
+      setSavedView(false);
+      toast.dismiss('offline-status');
+      void downloadLibrary();
+      toast.success('Internet connection restored.', { id: 'offline-restored', duration: 3500 });
+    };
+    const disconnected = () => {
+      setOnline(false);
+      showOfflineNotice();
+    };
+    const saved = () => {
+      setSavedView(true);
+      showOfflineNotice('Showing saved songs and lineups');
+    };
     window.addEventListener('online', connected);
     window.addEventListener('offline', disconnected);
     window.addEventListener('fgft-using-saved-library', saved);
@@ -33,42 +62,40 @@ export default function OfflineStatus() {
     };
   }, []);
 
-  const isLibrary = /^\/(songs|lineups)(\/|$)/.test(pathname);
   useEffect(() => {
     document.body.classList.toggle('offline-library', !online || savedView);
     return () => document.body.classList.remove('offline-library');
   }, [online, savedView]);
+
   useEffect(() => {
-    if (isLibrary && !/\/(add|edit)$/.test(pathname)) {
+    if (isLibraryPath(pathname) && !/\/(add|edit)$/.test(pathname)) {
       try { localStorage.setItem('fgft-offline-destination', pathname.startsWith('/lineups') ? '/lineups' : '/songs'); } catch { /* storage may be blocked */ }
     }
-    if (!online && (!isLibrary || /\/(add|edit)$/.test(pathname))) {
+    if (!online && (!isLibraryPath(pathname) || /\/(add|edit)$/.test(pathname))) {
       let destination = '/songs';
       try { if (localStorage.getItem('fgft-offline-destination') === '/lineups') destination = '/lineups'; } catch { /* safe default */ }
       navigate(destination, { replace: true });
     }
-  }, [online, isLibrary, pathname, navigate]);
+  }, [online, pathname, navigate]);
 
-  // Keep normal non-library screens quiet after the automatic download completes.
-  if (!isLibrary && online && status.phase === 'ready') return null;
-  const offline = !online || savedView;
-  if (!offline && status.phase === 'ready' && shellReady) return <details className="offline-details no-print">
-    <summary>Available offline · Songs &amp; lineups</summary>
-    <div className="offline-status">
-      <p>Last downloaded {status.savedAt && new Date(status.savedAt).toLocaleString('en-PH')}. Saved in this browser on this device.</p>
-      <button className="btn-secondary" type="button" onClick={() => void downloadLibrary()}>Update download</button>
-    </div>
-  </details>;
-  return <aside className="offline-status no-print" aria-label="Offline library status">
-    <div role="status" aria-live="polite">
-      <strong>{offline ? 'Viewing saved songs and lineups' : status.phase === 'saving' ? 'Saving songs for offline use…' : status.phase === 'ready' && shellReady ? 'Available offline' : status.phase === 'error' && status.savedAt ? 'Using saved copy' : status.phase === 'error' ? 'Offline download incomplete' : 'Preparing offline access…'}</strong>
-      <p>{status.phase === 'saving' && online ? `${status.completed} of ${status.total || '…'} items saved. Keep this page open until the download finishes.`
-        : status.message || (status.savedAt ? `Last downloaded ${new Date(status.savedAt).toLocaleString('en-PH')}. ${offline ? 'Editing and exports need internet.' : 'Songs and lineups are saved on this device.'}` : 'Your library will download automatically when the server is available.')}</p>
-      {shellError && <p>The app could not be saved for reopening offline. Allow site storage and reload to retry.</p>}
-    </div>
-    <div className="flex flex-wrap gap-2">
-      {offline && <><Link className="btn-secondary" to="/songs">Songs</Link><Link className="btn-secondary" to="/lineups">Lineups</Link></>}
-      {online && status.phase !== 'saving' && <button className="btn-secondary" type="button" onClick={() => { setSavedView(false); void downloadLibrary(); }}>{status.phase === 'error' ? 'Retry download' : 'Update download'}</button>}
-    </div>
-  </aside>;
+  useEffect(() => {
+    if (status.phase === 'saving' && online) {
+      toast.loading(`Saving songs and lineups for offline use… ${status.completed} of ${status.total || '…'}`, { id: 'library-download', duration: Infinity });
+    } else if (status.phase === 'ready') {
+      toast.dismiss('library-download');
+    } else if (status.phase === 'error') {
+      toast.dismiss('library-download');
+      toast.error(status.message || 'Could not update the offline library.', { id: 'library-download-error', duration: 6000 });
+    }
+  }, [status.phase, status.completed, status.total, status.message, online]);
+
+  useEffect(() => {
+    if (shellError) toast.error('The app could not be saved for offline use. Allow site storage and reload to retry.', { id: 'offline-shell-error', duration: 8000 });
+  }, [shellError]);
+
+  return null;
+}
+
+function isLibraryPath(pathname: string) {
+  return /^\/(songs|lineups)(\/|$)/.test(pathname);
 }

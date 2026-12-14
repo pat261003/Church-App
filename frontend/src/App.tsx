@@ -25,8 +25,25 @@ import ScheduleDetail from './pages/ScheduleDetail';
 import PrintSchedule from './pages/PrintSchedule';
 import Wheel from './pages/Wheel';
 
+function getFormBackground(pathname: string) {
+  if (pathname === '/songs/add') return '/songs';
+  const songEdit = pathname.match(/^\/songs\/([^/]+)\/edit$/);
+  if (songEdit) return `/songs/${songEdit[1]}`;
+  if (pathname === '/lineups/add') return '/lineups';
+  const lineupEdit = pathname.match(/^\/lineups\/([^/]+)\/edit$/);
+  if (lineupEdit) return `/lineups/${lineupEdit[1]}`;
+  if (pathname === '/schedules/add') return '/schedules';
+  const scheduleEdit = pathname.match(/^\/schedules\/([^/]+)\/edit$/);
+  if (scheduleEdit) return `/schedules/${scheduleEdit[1]}`;
+  return null;
+}
+
 function AppContent() {
   const location = useLocation();
+  const formBackground = getFormBackground(location.pathname);
+  const pageLocation = formBackground
+    ? { ...location, pathname: formBackground, key: `${location.key}-background` }
+    : location;
   const isFullWidthPage = location.pathname === '/' || location.pathname === '/wheel';
 
   return (
@@ -42,28 +59,32 @@ function AppContent() {
         }
       >
         <OfflineStatus />
-        <Routes>
+        <Routes location={pageLocation}>
           <Route path="/" element={<Home />} />
           <Route path="/attendance" element={<Attendance />} />
           <Route path="/dashboard" element={<AttendanceDashboard />} />
           <Route path="/songs" element={<SongList />} />
-          <Route path="/songs/add" element={<AddSong />} />
           <Route path="/songs/:id" element={<SongDetail />} />
-          <Route path="/songs/:id/edit" element={<EditSong />} />
           <Route path="/print/attendance" element={<PrintAttendance />} />
           <Route path="/print/song/:id" element={<PrintSong />} />
           <Route path="/lineups" element={<LineupList />} />
-          <Route path="/lineups/add" element={<AddLineup />} />
           <Route path="/lineups/:id" element={<LineupDetail />} />
-          <Route path="/lineups/:id/edit" element={<EditLineup />} />
           <Route path="/print/lineup/:id" element={<PrintLineup />} />
           <Route path="/schedules" element={<ScheduleList />} />
-          <Route path="/schedules/add" element={<AddSchedule />} />
           <Route path="/schedules/:id" element={<ScheduleDetail />} />
-          <Route path="/schedules/:id/edit" element={<EditSchedule />} />
           <Route path="/print/schedule/:id" element={<PrintSchedule />} />
           <Route path="/wheel" element={<Wheel />} />
         </Routes>
+        {formBackground && (
+          <Routes location={location}>
+            <Route path="/songs/add" element={<AddSong />} />
+            <Route path="/songs/:id/edit" element={<EditSong />} />
+            <Route path="/lineups/add" element={<AddLineup />} />
+            <Route path="/lineups/:id/edit" element={<EditLineup />} />
+            <Route path="/schedules/add" element={<AddSchedule />} />
+            <Route path="/schedules/:id/edit" element={<EditSchedule />} />
+          </Routes>
+        )}
       </main>
 
       <Toaster

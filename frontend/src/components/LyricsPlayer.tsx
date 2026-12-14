@@ -1,43 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchSong } from '../api/songs';
 import { Song } from '../types';
-import { ALL_KEYS, isChordLine, transposeLyrics } from '../utils/transpose';
+import { ALL_KEYS } from '../utils/transpose';
+import ChordSheet from './ChordSheet';
+import { extractChordNames, transposeChordName } from '../utils/chordSheet';
 import './LyricsPlayer.css';
 
 type Entry = { id: string; key?: string | null };
-type Piece = { chord: string; lyric: string };
-
-// Split before transposing so a longer chord name cannot move its lyric anchor.
-function splitLines(content: string): Piece[][] {
-  const lines = content.split('\n');
-  return lines.reduce<Piece[][]>((rows, line, index) => {
-    if (index > 0 && isChordLine(lines[index - 1]) && !isChordLine(line)) return rows;
-    if (isChordLine(line)) {
-      const lyric = lines[index + 1] && !isChordLine(lines[index + 1]) ? lines[index + 1] : '';
-      const matches = [...line.matchAll(/\S+/g)];
-      const pieces: Piece[] = [];
-      if (matches[0].index! > 0) pieces.push({ chord: '', lyric: lyric.slice(0, matches[0].index) });
-      matches.forEach((match, i) => pieces.push({
-        chord: match[0], lyric: lyric.slice(match.index, matches[i + 1]?.index),
-      }));
-      rows.push(pieces);
-    } else {
-      const pieces: Piece[] = [];
-      const pattern = /\[([^\]]+)\]/g;
-      let start = 0;
-      let chord = '';
-      for (const match of line.matchAll(pattern)) {
-        pieces.push({ chord, lyric: line.slice(start, match.index) });
-        chord = match[1];
-        start = match.index! + match[0].length;
-      }
-      pieces.push({ chord, lyric: line.slice(start) });
-      rows.push(pieces);
-    }
-    return rows;
-  }, []);
-}
-
 export default function LyricsPlayer({ initialSong, entries, initialIndex, initialKey, onClose }: {
   initialSong: Song; entries: Entry[]; initialIndex: number; initialKey: string; onClose: () => void;
 }) {
@@ -110,8 +79,7 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
     }
   }
 
-  const sections = song.sections.map(section => ({ ...section, rows: splitLines(section.content) }));
-  const transpose = (chord: string) => chord ? transposeLyrics(`[${chord}]`, song.original_key, key).slice(1, -1) : '';
+  const sections = song.sections.map(section => ({ ...section, chords: extractChordNames(section.content) }));
 
   return (
     <dialog ref={dialog} className="lyrics-player" aria-label="Fullscreen lyrics" onCancel={onClose}
@@ -153,18 +121,13 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
             <h2>Musician chord preview · {key}</h2>
             {sections.map((section, i) => <div key={i}>
               <strong>{section.section_type}</strong>
-              <p>{section.rows.flat().filter(piece => piece.chord).map(piece => transpose(piece.chord)).join('  ·  ') || 'No chords entered'}</p>
+              <p>{section.chords.map(chord => transposeChordName(chord, song.original_key, key)).join('  ·  ') || 'No chords entered'}</p>
             </div>)}
           </aside>}
           {sections.length === 0 && <p>No lyrics have been entered for this song.</p>}
           {sections.map((section, i) => <section key={i} className="player-section">
             <h2>{section.section_type}</h2>
-            {section.rows.map((row, j) => <div key={j} className="player-line">
-              {row.map((piece, k) => <span key={k} className="player-piece">
-                {chords && <span className="player-chord">{transpose(piece.chord) || '\u00a0'}</span>}
-                <span>{piece.lyric || (piece.chord ? '' : '\u00a0')}</span>
-              </span>)}
-            </div>)}
+            <ChordSheet content={section.content} fromKey={song.original_key} toKey={key} showChords={chords} className="player-song-sheet" />
           </section>)}
         </main>
       </div>
@@ -184,7 +147,7 @@ export default function LyricsPlayer({ initialSong, entries, initialIndex, initi
         }}>Chord preview</button>
         <label>Text <select value={size} onChange={e => setSize(Number(e.target.value))}>{[18, 24, 32, 40].map(value => <option key={value}>{value}</option>)}</select></label>
         <button disabled={loading} aria-pressed={playing} onClick={() => setPlaying(value => !value)}>{playing ? 'Pause' : 'Auto-scroll'}</button>
-        <label>Speed <select value={speed} onChange={e => setSpeed(Number(e.target.value))}>{[15, 25, 35, 50, 75].map(value => <option key={value} value={value}>{value} px/s</option>)}</select></label>
+        <label className="player-speed">Speed {speed} px/s <input type="range" min="1" max="75" step="1" value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Auto-scroll speed in pixels per second" /></label>
       </nav>}
     </dialog>
   );

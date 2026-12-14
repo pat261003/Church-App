@@ -5,6 +5,7 @@ import ScheduleForm from '../components/ScheduleForm';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { fetchSchedule, updateSchedule } from '../api/schedules';
 import { ServiceSchedule, ServiceScheduleInput } from '../types';
+import AppDialog from '../components/AppDialog';
 
 export default function EditSchedule() {
   const { id } = useParams<{ id: string }>();
@@ -34,13 +35,11 @@ export default function EditSchedule() {
     }
   }
 
-  if (loading) return <LoadingSpinner label="Loading schedule..." />;
-  if (!schedule) return <p className="text-center text-gray-400 py-12">Schedule not found.</p>;
+  if (loading) return <AppDialog title="Edit service schedule" onClose={() => navigate(`/schedules/${id}`)}><LoadingSpinner label="Loading schedule..." /></AppDialog>;
+  if (!schedule) return <AppDialog title="Edit service schedule" onClose={() => navigate(`/schedules/${id}`)}><p className="text-center text-gray-400 py-12">Schedule not found.</p></AppDialog>;
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold text-church-navy mb-6">Edit Service Schedule</h1>
-
+    <AppDialog title="Edit service schedule" onClose={() => navigate(`/schedules/${id}`)}>
       <ScheduleForm
         initialData={{
           title: schedule.title,
@@ -53,6 +52,6 @@ export default function EditSchedule() {
         onSubmit={handleSubmit}
         onCancel={() => navigate(`/schedules/${id}`)}
       />
-    </div>
+    </AppDialog>
   );
 }

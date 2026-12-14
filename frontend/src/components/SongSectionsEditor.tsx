@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction, type FormEvent } from 'react';
 import toast from 'react-hot-toast';
 import {
   DndContext,
@@ -18,6 +18,9 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { SongSection } from '../types';
+import AppDialog from './AppDialog';
+import ChordSheet from './ChordSheet';
+import { convertLegacyChordLines, extractChordNames } from '../utils/chordSheet';
 
 const SECTION_SUGGESTIONS = [
   'Intro',
@@ -209,32 +212,11 @@ function getLyricsOnlyText(content: string) {
     .trim();
 }
 
-function shiftChordLines(text: string, direction: -1 | 1) {
-  return text
-    .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n')
-    .split('\n')
-    .map(line => {
-      if (!isLikelyChordLine(line)) return line;
-
-      if (direction === 1) {
-        return ` ${line}`;
-      }
-
-      if (line.startsWith(' ')) {
-        return line.slice(1);
-      }
-
-      return line;
-    })
-    .join('\n');
-}
-
 function sectionsToFullSongText(sections: SongSection[]) {
   return sections
     .map(section => {
       const heading = `[${section.section_type || 'Verse'}]`;
-      const content = normalizeSongTextPreserveSpacing(section.content || '');
+      const content = normalizeSongTextPreserveSpacing(convertLegacyChordLines(section.content || ''));
 
       return `${heading}\n${content}`;
     })
@@ -299,164 +281,13 @@ function parseFullSong(rawText: string): SongSection[] {
   ];
 }
 
-function getChordWrapColumnLimit() {
-  if (typeof window === 'undefined') return 64;
-
-  const width = window.innerWidth;
-
-  if (width <= 340) return 28;
-  if (width <= 380) return 32;
-  if (width <= 430) return 36;
-  if (width <= 640) return 44;
-  if (width <= 768) return 56;
-
-  return 72;
-}
-
-function isInsideChordToken(chordLine: string, index: number) {
-  const currentChar = chordLine[index] || '';
-  const previousChar = chordLine[index - 1] || '';
-
-  return /\S/.test(currentChar) && /\S/.test(previousChar);
-}
-
-function findSafeChordLineBreak(
-  lyricLine: string,
-  chordLine: string,
-  start: number,
-  maxColumns: number,
-  maxLength: number
-) {
-  const hardEnd = Math.min(start + maxColumns, maxLength);
-
-  if (hardEnd >= maxLength) return maxLength;
-
-  for (let i = hardEnd; i > start + 8; i--) {
-    if (/\s/.test(lyricLine[i] || '') && !isInsideChordToken(chordLine, i)) {
-      return i;
-    }
-  }
-
-  for (let i = hardEnd; i < maxLength; i++) {
-    if (/\s/.test(lyricLine[i] || '') && !isInsideChordToken(chordLine, i)) {
-      return i;
-    }
-  }
-
-  return maxLength;
-}
-
-function wrapChordLyricPair(chordLine: string, lyricLine: string) {
-  const maxLength = Math.max(chordLine.length, lyricLine.length);
-  const maxColumns = getChordWrapColumnLimit();
-
-  const paddedChordLine = chordLine.padEnd(maxLength, ' ');
-  const paddedLyricLine = lyricLine.padEnd(maxLength, ' ');
-
-  const chunks: { chord: string; lyric: string }[] = [];
-  let start = 0;
-
-  while (start < maxLength) {
-    const end = findSafeChordLineBreak(
-      paddedLyricLine,
-      paddedChordLine,
-      start,
-      maxColumns,
-      maxLength
-    );
-
-    const chord = paddedChordLine.slice(start, end).trimEnd();
-    const lyric = paddedLyricLine.slice(start, end).trimEnd();
-
-    if (chord || lyric) {
-      chunks.push({
-        chord,
-        lyric,
-      });
-    }
-
-    start = end;
-
-    while (
-      start < maxLength &&
-      paddedLyricLine[start] === ' ' &&
-      paddedChordLine[start] === ' '
-    ) {
-      start++;
-    }
-  }
-
-  return chunks;
-}
-
-function renderChordOverLyric(chordLine: string, lyricLine: string, keyPrefix: string) {
-  const chunks = wrapChordLyricPair(chordLine, lyricLine);
-
-  return (
-    <div key={keyPrefix} className="accurate-wrapped-pair">
-      {chunks.map((chunk, index) => (
-        <div key={`${keyPrefix}-${index}`} className="accurate-wrapped-chunk">
-          <div className="accurate-chord-line">
-            {chunk.chord || ' '}
-          </div>
-
-          <div className="accurate-lyric-line">
-            {chunk.lyric || ' '}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function renderSongLines(content: string) {
-  const lines = content.split('\n');
-  const rendered = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    const currentLine = lines[i];
-    const nextLine = lines[i + 1];
-
-    if (
-      isLikelyChordLine(currentLine) &&
-      nextLine !== undefined &&
-      !isLikelyChordLine(nextLine)
-    ) {
-      rendered.push(renderChordOverLyric(currentLine, nextLine, `pair-${i}`));
-      i++;
-      continue;
-    }
-
-    if (isLikelyChordLine(currentLine)) {
-      rendered.push(
-        <div key={`chords-${i}`} className="chord-only-line">
-          {currentLine.trim().split(/\s+/).map((chord, chordIndex) => (
-            <span key={chordIndex} className="chord-name mr-6">
-              {chord}
-            </span>
-          ))}
-        </div>
-      );
-      continue;
-    }
-
-    rendered.push(
-      <div key={`line-${i}`} className="lyric-only-line">
-        {currentLine || ' '}
-      </div>
-    );
-  }
-
-  return rendered;
-}
-
 function CountSummary({
   content,
 }: {
   content: string;
 }) {
   const lines = content.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
-  const chordLines = lines.filter(line => isLikelyChordLine(line)).length;
+  const chordLines = extractChordNames(content).length;
   const lyricLines = lines.filter(line => line.trim() && !isLikelyChordLine(line)).length;
 
   return (
@@ -527,30 +358,45 @@ function ModeTabs({
   );
 }
 
-function ChordSpacingButtons({
-  onShiftLeft,
-  onShiftRight,
-}: {
-  onShiftLeft: () => void;
-  onShiftRight: () => void;
-}) {
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      <button
-        type="button"
-        onClick={onShiftLeft}
-        className="btn-secondary text-xs py-2"
-      >
-        Move Chord Lines ←
-      </button>
+function ChordContentEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const inputId = useId();
 
-      <button
-        type="button"
-        onClick={onShiftRight}
-        className="btn-secondary text-xs py-2"
-      >
-        Move Chord Lines →
-      </button>
+  function insertChordMarker() {
+    const element = textarea.current;
+    if (!element) return;
+    const start = element.selectionStart;
+    const end = element.selectionEnd;
+    const next = `${value.slice(0, start)}[G]${value.slice(end)}`;
+    onChange(next);
+    requestAnimationFrame(() => {
+      element.focus();
+      element.setSelectionRange(start + 1, start + 2);
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <label htmlFor={inputId} className="text-sm font-medium text-gray-600">Lyrics and chords</label>
+        <button type="button" className="btn-secondary text-sm" onMouseDown={event => event.preventDefault()} onClick={insertChordMarker}>Insert chord at cursor</button>
+      </div>
+      <textarea
+        ref={textarea}
+        id={inputId}
+        value={value}
+        onChange={event => onChange(event.target.value)}
+        rows={10}
+        className="input-field font-mono text-base leading-7 min-h-56"
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        placeholder={'[G]Amazing grace how [C]sweet the [G]sound'}
+      />
+      <p className="text-xs text-gray-500">Put the cursor before the word where a chord changes, then insert a chord marker. The chord stays attached when the line wraps.</p>
+      <div className="rounded-lg bg-church-lightblue p-3" aria-label="Chord alignment preview">
+        <ChordSheet content={value} />
+      </div>
     </div>
   );
 }
@@ -593,7 +439,7 @@ function SavedLookPreview({
                 </div>
               ) : (
                 <div className="chord-lyrics-box font-mono text-[12px] sm:text-sm bg-church-lightblue rounded-lg p-3 max-w-full">
-                  {renderSongLines(content)}
+                  <ChordSheet content={content} />
                 </div>
               )}
             </div>
@@ -659,113 +505,45 @@ function SortableSection({
   section,
   index,
   sectionMode,
-  updateSectionType,
-  updateSectionContent,
-  shiftSectionChordLines,
-  removeSection,
+  onEdit,
+  onRemove,
 }: {
   section: SongSection;
   index: number;
   sectionMode: EditorMode;
-  updateSectionType: (index: number, value: string) => void;
-  updateSectionContent: (index: number, value: string) => void;
-  shiftSectionChordLines: (index: number, direction: -1 | 1) => void;
-  removeSection: (index: number) => void;
+  onEdit: () => void;
+  onRemove: () => void;
 }) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: section.client_id || section.id || String(index),
   });
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-  };
-
-  const isEditing = sectionMode === 'edit';
+  const style = { transform: CSS.Transform.toString(transform), transition };
+  const previewMode = sectionMode === 'edit' ? 'preview' : sectionMode;
+  const lyricPreview = getLyricsOnlyText(section.content).split('\n').find(line => line.trim()) || 'No lyrics added yet';
 
   return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={`border border-slate-300 rounded-2xl p-3 sm:p-4 bg-white ${
-        isDragging ? 'opacity-70 shadow-lg' : ''
-      }`}
-    >
-      <div className="flex items-center gap-2 mb-3">
-        <button
-          type="button"
-          {...attributes}
-          {...listeners}
-          className="cursor-grab active:cursor-grabbing px-3 py-3 rounded-xl bg-church-lightblue text-primary font-bold shrink-0 touch-none border border-slate-300"
-          title="Hold and drag to reorder"
-        >
-          ☰
+    <div ref={setNodeRef} style={style} className={`border border-slate-300 rounded-2xl p-3 sm:p-4 bg-white ${isDragging ? 'opacity-70 shadow-lg' : ''}`}>
+      <div className="flex items-start gap-3">
+        <button type="button" {...attributes} {...listeners} className="flex h-11 w-11 shrink-0 cursor-grab items-center justify-center rounded-xl bg-church-lightblue text-primary active:cursor-grabbing touch-none border border-slate-300" aria-label={`Drag to reorder ${section.section_type}. Use keyboard controls if needed.`} title="Drag to reorder">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
-
-        <input
-          list="section-suggestions"
-          value={section.section_type}
-          onChange={e => updateSectionType(index, e.target.value)}
-          disabled={!isEditing}
-          className={`input-field flex-1 text-base sm:text-sm min-h-11 border border-slate-300 ${
-            !isEditing ? 'opacity-80 cursor-not-allowed' : ''
-          }`}
-          placeholder="Verse 1, Chorus, Bridge..."
-        />
-
-        {isEditing && (
-          <button
-            type="button"
-            onClick={() => removeSection(index)}
-            className="text-red-500 hover:text-red-600 text-xs sm:text-sm font-semibold px-2 shrink-0"
-          >
-            Remove
-          </button>
-        )}
-      </div>
-
-      {sectionMode === 'edit' ? (
-        <>
-          <textarea
-            value={section.content}
-            onChange={e => updateSectionContent(index, e.target.value)}
-            className="resize-none input-field min-h-[45vh] sm:min-h-44 font-mono text-[16px] sm:text-sm leading-7 p-3 border border-slate-300"
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            placeholder={`Example:
-
-    D             G
-O Diyos, Ikaw ang tunay na
-   A            D
-Dakila sa mundo`}
-          />
-
-          <div className="mt-3 flex flex-col gap-2">
-            <ChordSpacingButtons
-              onShiftLeft={() => shiftSectionChordLines(index, -1)}
-              onShiftRight={() => shiftSectionChordLines(index, 1)}
-            />
-
-            <p className="text-[11px] text-gray-400">
-              Tip: Keep the spaces before chords. Do not remove spaces before the first chord.
-            </p>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="min-w-0">
+              <h3 className="font-semibold text-church-navy break-words">{section.section_type || 'Untitled section'}</h3>
+              <p className="text-xs text-gray-500 mt-1 line-clamp-2">{lyricPreview}</p>
+            </div>
+            {sectionMode === 'edit' && <div className="flex gap-2">
+              <button type="button" className="btn-secondary text-sm" onClick={onEdit}>Edit section</button>
+              <button type="button" className="btn-danger text-sm" onClick={onRemove}>Remove</button>
+            </div>}
           </div>
-        </>
-      ) : (
-        <SavedLookPreview sections={[section]} mode={sectionMode} />
-      )}
+          <div className="mt-3"><SavedLookPreview sections={[section]} mode={previewMode} /></div>
+        </div>
+      </div>
     </div>
   );
 }
-
 export default function SongSectionsEditor({
   sections,
   setSections,
@@ -779,6 +557,8 @@ export default function SongSectionsEditor({
   const [sectionMode, setSectionMode] = useState<EditorMode>('edit');
   const [fullSongMode, setFullSongMode] = useState<EditorMode>('edit');
   const [savedDraft, setSavedDraft] = useState('');
+  const [sectionDraft, setSectionDraft] = useState<SongSection | null>(null);
+  const [editingSectionIndex, setEditingSectionIndex] = useState<number | null>(null);
 
   const hasExistingSongContent = sections.some(section => section.content.trim());
 
@@ -826,50 +606,35 @@ export default function SongSectionsEditor({
     return parseFullSong(fullSongText);
   }, [fullSongText]);
 
-  function updateSectionType(index: number, value: string) {
-    setSections(prev =>
-      prev.map((section, sectionIndex) =>
-        sectionIndex === index ? { ...section, section_type: value } : section
-      )
-    );
-  }
-
-  function updateSectionContent(index: number, value: string) {
-    setSections(prev =>
-      prev.map((section, sectionIndex) =>
-        sectionIndex === index ? { ...section, content: value } : section
-      )
-    );
-  }
-
-  function shiftSectionChordLines(index: number, direction: -1 | 1) {
-    setSections(prev =>
-      prev.map((section, sectionIndex) =>
-        sectionIndex === index
-          ? { ...section, content: shiftChordLines(section.content, direction) }
-          : section
-      )
-    );
-  }
-
   function removeSection(index: number) {
     setSections(prev => reorderSections(prev.filter((_, sectionIndex) => sectionIndex !== index)));
   }
 
-  function addSection() {
-    const sectionName = newSectionName.trim();
+  function openSectionEditor(index: number | null) {
+    setEditingSectionIndex(index);
+    const section = index === null
+      ? createSection(newSectionName.trim() || 'Verse 1', sections.length)
+      : { ...sections[index] };
+    setSectionDraft({ ...section, content: convertLegacyChordLines(section.content) });
+  }
 
-    if (!sectionName) {
-      toast.error('Section name is required');
-      return;
+  function saveSection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!sectionDraft?.section_type.trim()) return toast.error('Section name is required');
+    if (!sectionDraft.content.trim()) return toast.error('Add lyrics or chords before saving this section');
+    const saved = { ...sectionDraft, section_type: sectionDraft.section_type.trim(), content: normalizeSongTextPreserveSpacing(sectionDraft.content) };
+    if (editingSectionIndex === null) {
+      setSections(prev => reorderSections([...prev, { ...saved, section_order: prev.length }]));
+    } else {
+      setSections(prev => reorderSections(prev.map((section, index) => index === editingSectionIndex ? saved : section)));
     }
+    setNewSectionName(saved.section_type);
+    setSectionDraft(null);
+    setEditingSectionIndex(null);
+  }
 
-    setSections(prev =>
-      reorderSections([
-        ...prev,
-        createSection(sectionName, prev.length),
-      ])
-    );
+  function addSection() {
+    openSectionEditor(null);
   }
 
   function openFullSongEditor() {
@@ -892,7 +657,7 @@ export default function SongSectionsEditor({
     const cleaned = normalizeSongTextPreserveSpacing(fullSongText);
 
     setFullSongText(cleaned);
-    toast.success('Paste cleaned while keeping chord spacing');
+    toast.success('Extra spacing cleaned');
   }
 
   function handleClearPaste() {
@@ -964,7 +729,7 @@ export default function SongSectionsEditor({
         <div>
           <h2 className="font-semibold text-primary">Song Sections</h2>
           <p className="text-xs text-gray-400">
-            Edit split sections, preview the saved look, or edit the whole song in one place.
+            Add each verse or chorus in its own editor. Chords stay attached to the lyric position as the line wraps.
           </p>
         </div>
 
@@ -994,61 +759,21 @@ export default function SongSectionsEditor({
       </div>
 
       {showPasteBox && (
-        <div className="fixed inset-0 z-[80] overflow-y-auto bg-church-lightblue p-3 sm:static sm:z-auto sm:overflow-visible sm:bg-transparent sm:p-0">
-          <div className="border border-slate-300 bg-primary-light rounded-2xl p-3 sm:p-4 flex flex-col gap-3 min-h-full sm:min-h-0">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="font-semibold text-church-navy text-base sm:text-sm">
-                  {hasExistingSongContent ? 'Edit the full song here' : 'Paste the whole song here'}
-                </h3>
-
-                <p className="text-xs text-gray-500">
-                  Only the Edit Chords tab is editable. Preview and Lyrics Only are read-only.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowPasteBox(false)}
-                className="btn-secondary text-xs sm:hidden"
-              >
-                Close
-              </button>
-            </div>
+        <AppDialog
+          title={hasExistingSongContent ? 'Edit full song' : 'Paste full song'}
+          description="Edit the song, preview chord alignment, then split it into sections."
+          onClose={() => setShowPasteBox(false)}
+        >
+          <div className="flex flex-col gap-3">
 
             <ModeTabs mode={fullSongMode} onChange={setFullSongMode} />
 
             {fullSongMode === 'edit' ? (
               <>
-                <textarea
-                  value={fullSongText}
-                  onChange={e => setFullSongText(e.target.value)}
-                  className="resize-none input-field min-h-[62vh] sm:min-h-72 font-mono text-[16px] sm:text-sm bg-white leading-7 p-3 border border-slate-300"
-                  spellCheck={false}
-                  autoCapitalize="off"
-                  autoCorrect="off"
-                  placeholder={`Example:
-
-[Verse 1]
-    D             G
-O Diyos, Ikaw ang tunay na
-   A            D
-Dakila sa mundo
-
-[Chorus]
-G        D
-How great is our God
-A        Bm
-Sing with me how great is our God`}
-                />
-
-                <ChordSpacingButtons
-                  onShiftLeft={() => setFullSongText(prev => shiftChordLines(prev, -1))}
-                  onShiftRight={() => setFullSongText(prev => shiftChordLines(prev, 1))}
-                />
+                <ChordContentEditor value={fullSongText} onChange={setFullSongText} />
 
                 <p className="text-[11px] text-gray-500">
-                  Draft auto-saves on this device while you type. The clean button keeps chord spacing.
+                  Draft auto-saves on this device while you type. Use headings such as Verse 1, Chorus, or Bridge.
                 </p>
               </>
             ) : (
@@ -1088,7 +813,7 @@ Sing with me how great is our God`}
               </button>
             </div>
           </div>
-        </div>
+        </AppDialog>
       )}
 
       <div className="rounded-2xl border border-slate-300 bg-white/60 p-3 flex flex-col gap-2">
@@ -1098,7 +823,7 @@ Sing with me how great is our God`}
           </p>
 
           <p className="text-[11px] text-gray-500">
-            Edit Chords is editable. Preview and Lyrics Only show the saved look and cannot be edited.
+            Choose Edit Chords to open a section editor. Preview modes only change how the song is displayed.
           </p>
         </div>
 
@@ -1117,10 +842,8 @@ Sing with me how great is our God`}
                 section={section}
                 index={index}
                 sectionMode={sectionMode}
-                updateSectionType={updateSectionType}
-                updateSectionContent={updateSectionContent}
-                shiftSectionChordLines={shiftSectionChordLines}
-                removeSection={removeSection}
+                onEdit={() => openSectionEditor(index)}
+                onRemove={() => removeSection(index)}
               />
             ))}
           </div>
@@ -1128,20 +851,23 @@ Sing with me how great is our God`}
       </DndContext>
 
       {sectionMode === 'edit' && (
-        <div className="flex gap-2 flex-col sm:flex-row">
-          <input
-            list="section-suggestions"
-            value={newSectionName}
-            onChange={e => setNewSectionName(e.target.value)}
-            className="input-field flex-1 min-w-40 text-base sm:text-sm min-h-11 border border-slate-300"
-            placeholder="Verse 1, Chorus, Bridge..."
-          />
-
-          <button type="button" onClick={addSection} className="btn-secondary py-3">
-            + Add Section
-          </button>
-        </div>
+        <button type="button" onClick={addSection} className="btn-secondary w-full sm:w-auto self-start">
+          + Add section
+        </button>
       )}
+      {sectionDraft && <AppDialog title={editingSectionIndex === null ? 'Add song section' : `Edit ${sectionDraft.section_type}`} onClose={() => { setSectionDraft(null); setEditingSectionIndex(null); }}>
+        <form onSubmit={saveSection} className="flex flex-col gap-4">
+          <div>
+            <label htmlFor="song-section-name" className="block text-sm font-medium text-gray-600 mb-1">Section name</label>
+            <input id="song-section-name" list="section-suggestions" autoFocus value={sectionDraft.section_type} onChange={e => setSectionDraft(current => current ? { ...current, section_type: e.target.value } : current)} className="input-field" placeholder="Verse 1, Chorus, Bridge..." />
+          </div>
+          <ChordContentEditor value={sectionDraft.content} onChange={value => setSectionDraft(current => current ? { ...current, content: value } : current)} />
+          <div className="form-actions">
+            <button type="submit" className="btn-primary">Save section</button>
+            <button type="button" className="btn-secondary" onClick={() => { setSectionDraft(null); setEditingSectionIndex(null); }}>Cancel</button>
+          </div>
+        </form>
+      </AppDialog>}
     </div>
   );
 }

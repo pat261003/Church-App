@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-/*import PaletteToggle from './PaletteToggle';*/
+import PaletteToggle from './PaletteToggle';
 
 type IconName = 'home' | 'attendance' | 'dashboard' | 'songs' | 'lineup' | 'schedule' |'wheel';
 
@@ -115,11 +115,44 @@ function NavIcon({ name, active }: { name: IconName; active: boolean }) {
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
+  const [mobileNavHidden, setMobileNavHidden] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const quickLinks = links.filter(link => link.quick);
-  const isActive = (to: string) => to === '/' ? pathname === '/' : pathname.startsWith(to);
-  useEffect(() => { setOpen(false); }, [pathname]);
+  const openedFromLineup = pathname.startsWith('/songs/') && new URLSearchParams(location.search).has('fromLineup');
+  const isActive = (to: string) => {
+    if (to === '/') return pathname === '/';
+    if (to === '/lineups' && openedFromLineup) return true;
+    if (to === '/songs' && openedFromLineup) return false;
+    return pathname.startsWith(to);
+  };
+  const shouldAutoHideNav = /^\/(songs|lineups)\/[^/]+$/.test(pathname);
+
+  useEffect(() => { setOpen(false); setMobileNavHidden(false); }, [pathname]);
+  useEffect(() => {
+    if (!shouldAutoHideNav) {
+      setMobileNavHidden(false);
+      return;
+    }
+
+    let timer = 0;
+    const scheduleHide = () => {
+      window.clearTimeout(timer);
+      setMobileNavHidden(false);
+      timer = window.setTimeout(() => setMobileNavHidden(true), 10_000);
+    };
+    scheduleHide();
+    document.addEventListener('pointerdown', scheduleHide, { passive: true });
+    document.addEventListener('touchstart', scheduleHide, { passive: true });
+    document.addEventListener('keydown', scheduleHide);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('pointerdown', scheduleHide);
+      document.removeEventListener('touchstart', scheduleHide);
+      document.removeEventListener('keydown', scheduleHide);
+    };
+  }, [shouldAutoHideNav, pathname]);
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => {
@@ -138,18 +171,26 @@ export default function Navbar() {
         <nav className="desktop-links" aria-label="Main navigation">
           {links.map(link => <Link key={link.to} to={link.to} className="nav-link" aria-current={isActive(link.to) ? 'page' : undefined}>{link.label}</Link>)}
         </nav>
-        <button ref={toggle} type="button" className="mobile-toggle rounded-lg p-2 text-white hover:bg-white/10" onClick={() => setOpen(value => !value)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={open ? 'M6 6l12 12M6 18L18 6' : 'M4 6h16M4 12h16M4 18h16'} /></svg>
-        </button>
+        <div className="header-actions">
+          <PaletteToggle />
+          <button ref={toggle} type="button" className="mobile-toggle" onClick={() => setOpen(value => !value)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={open ? 'M6 6l12 12M6 18L18 6' : 'M4 6h16M4 12h16M4 18h16'} /></svg>
+          </button>
+        </div>
       </div>
-      {open && <nav id="mobile-menu" className="mobile-menu" aria-label="All sections"><div className="grid grid-cols-2 gap-2">
+      {open && <nav id="mobile-menu" className="mobile-menu" aria-label="All sections"><div className="mobile-menu-list">
         {links.map(link => <Link key={link.to} to={link.to} onClick={() => setOpen(false)} className="nav-link" aria-current={isActive(link.to) ? 'page' : undefined}>{link.label}</Link>)}
       </div></nav>}
     </header>
-    <nav className="mobile-nav no-print" aria-label="Quick navigation"><div className="mobile-nav-grid">
-      {quickLinks.map(link => <Link key={link.to} to={link.to} className="mobile-nav-link" onClick={() => setOpen(false)} aria-label={link.label} aria-current={isActive(link.to) ? 'page' : undefined}>
-        <NavIcon name={link.icon} active={isActive(link.to)} /><span>{link.shortLabel}</span>
-      </Link>)}
-    </div></nav>
+    <>
+      {mobileNavHidden && shouldAutoHideNav && <button type="button" className="mobile-nav-reveal no-print" onClick={() => setMobileNavHidden(false)}>Show navigation</button>}
+      <nav className={`mobile-nav no-print${mobileNavHidden && shouldAutoHideNav ? ' is-hidden' : ''}`} aria-label="Quick navigation" aria-hidden={mobileNavHidden && shouldAutoHideNav}>
+        <div className="mobile-nav-grid">
+          {quickLinks.map(link => <Link key={link.to} to={link.to} className="mobile-nav-link" onClick={() => setOpen(false)} aria-label={link.label} aria-current={isActive(link.to) ? 'page' : undefined} tabIndex={mobileNavHidden && shouldAutoHideNav ? -1 : undefined}>
+            <NavIcon name={link.icon} active={isActive(link.to)} /><span>{link.shortLabel}</span>
+          </Link>)}
+        </div>
+      </nav>
+    </>
   </>;
 }

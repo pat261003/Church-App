@@ -19,6 +19,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { fetchSongs } from '../api/songs';
 import { LineupSection, ServiceLineupInput, Song } from '../types';
+import AppDialog from './AppDialog';
 
 const DEFAULT_SECTIONS = ['Opening Song', 'Fast Song', 'Slow Song'];
 const OPTIONAL_SECTIONS = [
@@ -380,6 +381,8 @@ export default function LineupForm({
   const [sectionToAdd, setSectionToAdd] = useState('Offering Song');
   const [submitting, setSubmitting] = useState(false);
   const [reorderMode, setReorderMode] = useState(false);
+  const [sectionDraft, setSectionDraft] = useState<{ section: SortableLineupSection; index: number | null } | null>(null);
+  const [songDraft, setSongDraft] = useState<{ song: SortableLineupSong; sectionIndex: number; songIndex: number | null } | null>(null);
 
   const [sections, setSections] = useState<SortableLineupSection[]>(
     initialData?.sections?.length
@@ -415,23 +418,26 @@ export default function LineupForm({
     }
   }, [title, isEditing, dateTouched]);
 
-  function updateSectionName(sectionIndex: number, value: string) {
-    setSections(prev =>
-      prev.map((section, index) =>
-        index === sectionIndex ? { ...section, section_name: value } : section
-      )
-    );
-  }
-
   function addSection() {
     const name = sectionToAdd === 'Other' ? 'New Section' : sectionToAdd;
+    setSectionDraft({ section: createSection(name, sections.length), index: null });
+  }
 
-    setSections(prev =>
-      reorderSections([
-        ...prev,
-        createSection(name, prev.length),
-      ])
-    );
+  function openSectionEditor(sectionIndex: number) {
+    setSectionDraft({ section: { ...sections[sectionIndex] }, index: sectionIndex });
+  }
+
+  function saveSectionDraft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!sectionDraft?.section.section_name.trim()) return toast.error('Section name is required');
+    if (sectionDraft.index === null) {
+      setSections(prev => reorderSections([...prev, { ...sectionDraft.section, section_name: sectionDraft.section.section_name.trim() }]));
+    } else {
+      setSections(prev => prev.map((section, index) => index === sectionDraft.index
+        ? { ...section, section_name: sectionDraft.section.section_name.trim() }
+        : section));
+    }
+    setSectionDraft(null);
   }
 
   function removeSection(sectionIndex: number) {
@@ -463,39 +469,24 @@ export default function LineupForm({
       return;
     }
 
-    setSections(prev =>
-      prev.map((section, index) =>
-        index === sectionIndex
-          ? {
-              ...section,
-              songs: [
-                ...section.songs,
-                createSongItem('', section.songs.length),
-              ],
-            }
-          : section
-      )
-    );
+    setSongDraft({ song: createSongItem('', sections[sectionIndex].songs.length), sectionIndex, songIndex: null });
   }
 
-  function updateSongInSection(
-    sectionIndex: number,
-    songIndex: number,
-    key: 'song_id' | 'key_override' | 'song_link' | 'notes',
-    value: string
-  ) {
-    setSections(prev =>
-      prev.map((section, index) =>
-        index === sectionIndex
-          ? {
-              ...section,
-              songs: section.songs.map((song, sIndex) =>
-                sIndex === songIndex ? { ...song, [key]: value } : song
-              ),
-            }
-          : section
-      )
-    );
+  function openSongEditor(sectionIndex: number, songIndex: number) {
+    setSongDraft({ song: { ...sections[sectionIndex].songs[songIndex] }, sectionIndex, songIndex });
+  }
+
+  function saveSongDraft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!songDraft?.song.song_id) return toast.error('Choose a song first');
+    setSections(prev => prev.map((section, sectionIndex) => {
+      if (sectionIndex !== songDraft.sectionIndex) return section;
+      const nextSongs = [...section.songs];
+      if (songDraft.songIndex === null) nextSongs.push(songDraft.song);
+      else nextSongs[songDraft.songIndex] = songDraft.song;
+      return { ...section, songs: reorderSongs(nextSongs) };
+    }));
+    setSongDraft(null);
   }
 
   function removeSongFromSection(sectionIndex: number, songIndex: number) {
@@ -598,6 +589,7 @@ export default function LineupForm({
   }
 
   return (
+    <>
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5 pb-6">
       <div className="card flex flex-col gap-3">
         <h2 className="font-semibold text-primary">Service Info</h2>
@@ -745,22 +737,16 @@ export default function LineupForm({
             </div>
 
             {sections.map((section, sectionIndex) => (
-              <div key={getSectionDragId(section, sectionIndex)} className="border border-church-border rounded-lg p-3 bg-white">
-                <div className="flex items-center gap-2 mb-3 flex-wrap">
-                  <input
-                    value={section.section_name}
-                    onChange={e => updateSectionName(sectionIndex, e.target.value)}
-                    className="input-field text-base sm:text-sm flex-1 min-w-40"
-                    placeholder="Opening Song, Fast Song, Slow Song..."
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => removeSection(sectionIndex)}
-                    className="text-red-400 hover:text-red-600 text-sm"
-                  >
-                    Remove
-                  </button>
+              <div key={getSectionDragId(section, sectionIndex)} className="border border-church-border rounded-xl p-3 sm:p-4 bg-white flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-church-navy break-words">{section.section_name || 'Untitled section'}</h3>
+                    <p className="text-xs text-gray-500 mt-1">{section.songs.length} song{section.songs.length === 1 ? '' : 's'}</p>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <button type="button" className="btn-secondary text-sm" onClick={() => openSectionEditor(sectionIndex)}>Edit section</button>
+                    <button type="button" className="btn-danger text-sm" onClick={() => removeSection(sectionIndex)}>Remove</button>
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -768,68 +754,26 @@ export default function LineupForm({
                     <p className="text-xs text-gray-400 py-2">No songs added in this section yet.</p>
                   ) : (
                     section.songs.map((song, songIndex) => (
-                      <div
-                        key={getSongDragId(song, songIndex)}
-                        className="bg-church-lightblue rounded-lg p-3 grid grid-cols-1 gap-2"
-                      >
-                        <select
-                          value={song.song_id}
-                          onChange={e => updateSongInSection(sectionIndex, songIndex, 'song_id', e.target.value)}
-                          className="input-field text-base sm:text-sm"
-                        >
-                          <option value="">Select song...</option>
-                          {songs.map(s => (
-                            <option key={s.id} value={s.id}>
-                              {s.title} {s.original_key ? `(${s.original_key})` : ''}
-                            </option>
-                          ))}
-                        </select>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <input
-                            value={song.key_override || ''}
-                            onChange={e => updateSongInSection(sectionIndex, songIndex, 'key_override', e.target.value)}
-                            className="input-field text-base sm:text-sm"
-                            placeholder="Leader key, e.g. E"
-                          />
-
-                          <input
-                            value={song.song_link || ''}
-                            onChange={e => updateSongInSection(sectionIndex, songIndex, 'song_link', e.target.value)}
-                            className="input-field text-base sm:text-sm"
-                            placeholder="Song link, e.g. YouTube or Google Drive"
-                            type="url"
-                          />
+                      <div key={getSongDragId(song, songIndex)} className="bg-church-lightblue rounded-lg p-3 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-church-navy break-words">{getSongTitle(song.song_id, songs)}</p>
+                          <p className="text-xs text-gray-500 break-words mt-1">
+                            {song.key_override ? `Leader key: ${song.key_override}` : 'Use song’s original key'}
+                            {song.notes ? ` · ${song.notes}` : ''}
+                            {song.song_link ? ' · Link added' : ''}
+                          </p>
                         </div>
-
-                        <input
-                          value={song.notes || ''}
-                          onChange={e => updateSongInSection(sectionIndex, songIndex, 'notes', e.target.value)}
-                          className="input-field text-base sm:text-sm"
-                          placeholder="Optional notes"
-                        />
-
-                        <div className="flex justify-end">
-                          <button
-                            type="button"
-                            onClick={() => removeSongFromSection(sectionIndex, songIndex)}
-                            className="text-red-400 hover:text-red-600 text-sm px-2"
-                          >
-                            Remove
-                          </button>
+                        <div className="flex gap-2 shrink-0">
+                          <button type="button" className="btn-secondary text-sm" onClick={() => openSongEditor(sectionIndex, songIndex)}>Edit</button>
+                          <button type="button" className="btn-danger text-sm" onClick={() => removeSongFromSection(sectionIndex, songIndex)}>Remove</button>
                         </div>
                       </div>
                     ))
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => addSongToSection(sectionIndex)}
-                  disabled={loadingSongs}
-                  className="btn-secondary text-sm w-full mt-3 py-3"
-                >
-                  + Add Song
+                <button type="button" onClick={() => addSongToSection(sectionIndex)} disabled={loadingSongs} className="btn-secondary text-sm w-full mt-1">
+                  + Add song
                 </button>
               </div>
             ))}
@@ -847,5 +791,47 @@ export default function LineupForm({
         </button>
       </div>
     </form>
+    {sectionDraft && <AppDialog title={sectionDraft.index === null ? 'Add section' : 'Edit section'} onClose={() => setSectionDraft(null)}>
+      <form onSubmit={saveSectionDraft} className="flex flex-col gap-4">
+        <div>
+          <label htmlFor="lineup-section-name" className="block text-sm font-medium text-gray-600 mb-1">Section name</label>
+          <input id="lineup-section-name" autoFocus value={sectionDraft.section.section_name} onChange={e => setSectionDraft(current => current ? { ...current, section: { ...current.section, section_name: e.target.value } } : current)} className="input-field" placeholder="Opening song, Fast song..." />
+        </div>
+        <div className="form-actions">
+          <button type="submit" className="btn-primary">Save section</button>
+          <button type="button" className="btn-secondary" onClick={() => setSectionDraft(null)}>Cancel</button>
+        </div>
+      </form>
+    </AppDialog>}
+    {songDraft && <AppDialog title={songDraft.songIndex === null ? 'Add song to lineup' : 'Edit lineup song'} onClose={() => setSongDraft(null)}>
+      <form onSubmit={saveSongDraft} className="flex flex-col gap-4">
+        <div>
+          <label htmlFor="lineup-song-select" className="block text-sm font-medium text-gray-600 mb-1">Song</label>
+          <select id="lineup-song-select" autoFocus value={songDraft.song.song_id} onChange={e => setSongDraft(current => current ? { ...current, song: { ...current.song, song_id: e.target.value } } : current)} className="input-field">
+            <option value="">Choose a song</option>
+            {songs.map(song => <option key={song.id} value={song.id}>{song.title} {song.original_key ? `(${song.original_key})` : ''}</option>)}
+          </select>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="lineup-song-key" className="block text-sm font-medium text-gray-600 mb-1">Leader key</label>
+            <input id="lineup-song-key" value={songDraft.song.key_override || ''} onChange={e => setSongDraft(current => current ? { ...current, song: { ...current.song, key_override: e.target.value } } : current)} className="input-field" placeholder="Optional, e.g. E" />
+          </div>
+          <div>
+            <label htmlFor="lineup-song-link" className="block text-sm font-medium text-gray-600 mb-1">Song link</label>
+            <input id="lineup-song-link" type="url" value={songDraft.song.song_link || ''} onChange={e => setSongDraft(current => current ? { ...current, song: { ...current.song, song_link: e.target.value } } : current)} className="input-field" placeholder="Optional link" />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="lineup-song-notes" className="block text-sm font-medium text-gray-600 mb-1">Notes</label>
+          <input id="lineup-song-notes" value={songDraft.song.notes || ''} onChange={e => setSongDraft(current => current ? { ...current, song: { ...current.song, notes: e.target.value } } : current)} className="input-field" placeholder="Optional" />
+        </div>
+        <div className="form-actions">
+          <button type="submit" className="btn-primary">Save song details</button>
+          <button type="button" className="btn-secondary" onClick={() => setSongDraft(null)}>Cancel</button>
+        </div>
+      </form>
+    </AppDialog>}
+    </>
   );
 }

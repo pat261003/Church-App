@@ -15,6 +15,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { formatTimePH, getTodayDate } from '../utils/csv';
 import { ATTENDANCE_GROUPS, getAttendanceGroupCounts } from '../utils/attendanceGroups';
+import AppDialog from '../components/AppDialog';
 
 type ScheduleNoticeState = {
   name: string;
@@ -35,15 +36,16 @@ export default function Attendance() {
   const [contact, setContact] = useState('');
   const [ministry, setMinistry] = useState('');
   const [notes, setNotes] = useState('');
+  const [showAddDialog, setShowAddDialog] = useState(false);
 
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editContact, setEditContact] = useState('');
   const [editMinistry, setEditMinistry] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const [editSubmitting, setEditSubmitting] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<AttendanceRecord | null>(null);
-  const [editConfirm, setEditConfirm] = useState(false);
 
   const [scheduleNotice, setScheduleNotice] = useState<ScheduleNoticeState | null>(null);
   const [knownAttendees, setKnownAttendees] = useState<KnownAttendee[]>([]);
@@ -116,6 +118,15 @@ export default function Attendance() {
     if (match.ministry_group) {
       setMinistry(match.ministry_group);
     }
+  }
+
+  function closeAddDialog() {
+    setShowAddDialog(false);
+    setFullName('');
+    setContact('');
+    setMinistry('');
+    setNotes('');
+    setNameFocused(false);
   }
 
   async function showScheduleNoticeForRegistrant(record: AttendanceRecord) {
@@ -194,6 +205,7 @@ export default function Attendance() {
       setMinistry('');
       setNotes('');
       setNameFocused(false);
+      setShowAddDialog(false);
 
       toast.success(`${record.full_name} registered at ${formatTimePH(record.entered_at)}`);
 
@@ -214,11 +226,12 @@ export default function Attendance() {
     setEditNotes(r.notes || '');
   }
 
-  async function handleUpdate() {
+  async function handleUpdate(e: FormEvent) {
+    e.preventDefault();
     if (!editId || !editName.trim()) return toast.error('Name is required');
     if (!editMinistry) return toast.error('Age/Gender group is required');
 
-    setEditConfirm(false);
+    setEditSubmitting(true);
 
     try {
       const updated = await updateAttendance(editId, {
@@ -256,6 +269,8 @@ export default function Attendance() {
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(msg || 'Failed to update');
+    } finally {
+      setEditSubmitting(false);
     }
   }
 
@@ -307,15 +322,18 @@ export default function Attendance() {
             </p>
           </div>
 
-          <input
-            type="date"
-            value={date}
-            onChange={e => {
-              setDate(e.target.value);
-              setScheduleNotice(null);
-            }}
-            className="input-field w-auto attendance-input-bordered"
-          />
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <input
+              type="date"
+              value={date}
+              onChange={e => {
+                setDate(e.target.value);
+                setScheduleNotice(null);
+              }}
+              className="input-field w-full sm:w-auto attendance-input-bordered"
+            />
+            <button type="button" className="btn-primary" onClick={() => setShowAddDialog(true)}>Register attendee</button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -363,8 +381,8 @@ export default function Attendance() {
         </div>
       </div>
 
+      {showAddDialog && <AppDialog title="Register attendee" onClose={closeAddDialog}>
       <form noValidate onSubmit={handleSubmit} className="card attendance-bordered-card">
-        <h2 className="font-semibold text-primary mb-4">Register Attendee</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="sm:col-span-2">
@@ -468,10 +486,14 @@ export default function Attendance() {
           </div>
         </div>
 
-        <button type="submit" disabled={submitting} className="btn-primary mt-4 w-full sm:w-auto">
-          {submitting ? 'Registering...' : 'Register Attendance'}
-        </button>
+        <div className="form-actions mt-4">
+          <button type="submit" disabled={submitting} className="btn-primary">
+            {submitting ? 'Registering...' : 'Register attendance'}
+          </button>
+          <button type="button" className="btn-secondary" onClick={closeAddDialog}>Cancel</button>
+        </div>
       </form>
+      </AppDialog>}
 
       {scheduleNotice && (
         <div className="card attendance-bordered-card border-2 border-primary/30 bg-primary-light">
@@ -566,74 +588,7 @@ export default function Attendance() {
               <tbody>
                 {filtered.map((r, i) => (
                   <tr key={r.id} className="border-b border-slate-200 hover:bg-primary-light transition-colors">
-                    {editId === r.id ? (
-                      <>
-                        <td className="py-2 px-3 text-gray-400">{i + 1}</td>
-
-                        <td className="py-2 px-3" colSpan={2}>
-                          <div className="flex flex-col gap-1">
-                            <input
-                              value={editName}
-                              onChange={e => setEditName(e.target.value)}
-                              className="input-field attendance-input-bordered text-xs py-1"
-                              placeholder="Name"
-                            />
-
-                            <div className="flex gap-1 flex-col sm:flex-row">
-                              <input
-                                value={editContact}
-                                onChange={e => setEditContact(e.target.value)}
-                                className="input-field attendance-input-bordered text-xs py-1"
-                                placeholder="Contact"
-                              />
-
-                              <select
-                                value={editMinistry}
-                                onChange={e => setEditMinistry(e.target.value)}
-                                className="input-field attendance-input-bordered text-xs py-1"
-                              >
-                                <option value="">Group</option>
-                                {ATTENDANCE_GROUPS.map(group => (
-                                  <option key={group} value={group}>
-                                    {group}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <input
-                              value={editNotes}
-                              onChange={e => setEditNotes(e.target.value)}
-                              className="input-field attendance-input-bordered text-xs py-1"
-                              placeholder="Notes"
-                            />
-                          </div>
-                        </td>
-
-                        <td className="py-2 px-3">{formatTimePH(r.entered_at)}</td>
-
-                        <td className="py-2 px-3">
-                          <div className="flex gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setEditConfirm(true)}
-                              className="text-xs bg-primary text-white px-2 py-1 rounded border border-primary"
-                            >
-                              Save
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setEditId(null)}
-                              className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded border border-slate-300"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </td>
-                      </>
-                    ) : (
-                      <>
+                    <>
                         <td className="py-2 px-3 text-gray-400">{i + 1}</td>
 
                         <td className="py-2 px-3 font-medium">
@@ -675,8 +630,7 @@ export default function Attendance() {
                             </button>
                           </div>
                         </td>
-                      </>
-                    )}
+                    </>
                   </tr>
                 ))}
               </tbody>
@@ -696,15 +650,34 @@ export default function Attendance() {
         />
       )}
 
-      {editConfirm && (
-        <ConfirmModal
-          title="Save Changes"
-          message={`Update attendee name to "${editName}"?`}
-          onConfirm={handleUpdate}
-          onCancel={() => setEditConfirm(false)}
-          confirmLabel="Save"
-        />
-      )}
+      {editId && <AppDialog title="Edit attendee" onClose={() => setEditId(null)}>
+        <form noValidate onSubmit={handleUpdate} className="flex flex-col gap-4">
+          <div>
+            <label htmlFor="edit-attendee-name" className="block text-sm font-medium text-gray-600 mb-1">Full name <span className="text-red-500">*</span></label>
+            <input id="edit-attendee-name" value={editName} onChange={e => setEditName(e.target.value)} className="input-field attendance-input-bordered" autoComplete="name" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="edit-attendee-contact" className="block text-sm font-medium text-gray-600 mb-1">Contact number</label>
+              <input id="edit-attendee-contact" value={editContact} onChange={e => setEditContact(e.target.value)} className="input-field attendance-input-bordered" type="tel" />
+            </div>
+            <div>
+              <label htmlFor="edit-attendee-group" className="block text-sm font-medium text-gray-600 mb-1">Age/Gender group <span className="text-red-500">*</span></label>
+              <select id="edit-attendee-group" value={editMinistry} onChange={e => setEditMinistry(e.target.value)} className="input-field attendance-input-bordered">
+                <option value="">Select group</option>
+                {ATTENDANCE_GROUPS.map(group => <option key={group} value={group}>{group}</option>)}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="edit-attendee-notes" className="block text-sm font-medium text-gray-600 mb-1">Notes</label>
+            <input id="edit-attendee-notes" value={editNotes} onChange={e => setEditNotes(e.target.value)} className="input-field attendance-input-bordered" />
+          </div>
+          <div className="form-actions">
+            <button type="submit" disabled={editSubmitting} className="btn-primary">{editSubmitting ? 'Saving…' : 'Save changes'}</button>
+          </div>
+        </form>
+      </AppDialog>}
     </div>
   );
 }

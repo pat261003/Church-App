@@ -5,6 +5,7 @@ import LineupForm from '../components/LineupForm';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { fetchLineup, updateLineup } from '../api/lineups';
 import { ServiceLineup, ServiceLineupInput } from '../types';
+import AppDialog from '../components/AppDialog';
 
 export default function EditLineup() {
   const { id } = useParams<{ id: string }>();
@@ -34,13 +35,11 @@ export default function EditLineup() {
     }
   }
 
-  if (loading) return <LoadingSpinner label="Loading lineup..." />;
-  if (!lineup) return <p className="text-center text-gray-400 py-12">Lineup not found.</p>;
+  if (loading) return <AppDialog title="Edit lineup" onClose={() => navigate(`/lineups/${id}`)}><LoadingSpinner label="Loading lineup..." /></AppDialog>;
+  if (!lineup) return <AppDialog title="Edit lineup" onClose={() => navigate(`/lineups/${id}`)}><p className="text-center text-gray-400 py-12">Lineup not found.</p></AppDialog>;
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <h1 className="text-2xl font-bold text-church-navy mb-6">Edit Song Lineup</h1>
-
+    <AppDialog title="Edit song lineup" onClose={() => navigate(`/lineups/${id}`)}>
       <LineupForm
         initialData={{
           title: lineup.title,
@@ -53,6 +52,6 @@ export default function EditLineup() {
         onSubmit={handleSubmit}
         onCancel={() => navigate(`/lineups/${id}`)}
       />
-    </div>
+    </AppDialog>
   );
 }

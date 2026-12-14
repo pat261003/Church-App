@@ -1,33 +1,35 @@
 import { useEffect, useState } from 'react';
 
 export default function PaletteToggle() {
-  const [isRoseTheme, setIsRoseTheme] = useState(() => {
-    return localStorage.getItem('site-theme') === 'rose';
+  const [isDark, setIsDark] = useState(() => {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('site-theme'); } catch { /* storage may be blocked */ }
+    if (saved === 'dark') return true;
+    if (saved === 'light' || saved === 'rose' || saved === 'default') return false;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
 
   useEffect(() => {
-    const theme = isRoseTheme ? 'rose' : 'default';
-
+    const theme = isDark ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('site-theme', theme);
-  }, [isRoseTheme]);
+    try { localStorage.setItem('site-theme', theme); } catch { /* storage may be blocked */ }
+    document.documentElement.style.colorScheme = theme;
+  }, [isDark]);
 
   return (
     <button
       type="button"
-      onClick={() => setIsRoseTheme(prev => !prev)}
-      aria-label={isRoseTheme ? 'Switch to original colors' : 'Switch to rose color palette'}
-      title={isRoseTheme ? 'Switch to original colors' : 'Switch to rose color palette'}
-      className={`h-9 w-9 rounded-full border border-white/40 bg-white/10 hover:bg-white/20 transition-all flex items-center justify-center ${
-        isRoseTheme ? 'ring-2 ring-white shadow-md' : ''
-      }`}
+      onClick={() => setIsDark(prev => !prev)}
+      aria-label={isDark ? 'Switch to light mode' : 'Switch to night mode'}
+      aria-pressed={isDark}
+      title={isDark ? 'Switch to light mode' : 'Switch to night mode'}
+      className="theme-toggle"
     >
-      <span className="grid grid-cols-2 gap-0.5">
-        <span className="h-2.5 w-2.5 rounded-full border border-white/40 bg-[#F8F3EA]" />
-        <span className="h-2.5 w-2.5 rounded-full border border-white/40 bg-[#0B1957]" />
-        <span className="h-2.5 w-2.5 rounded-full border border-white/40 bg-[#FFDBD1]" />
-        <span className="h-2.5 w-2.5 rounded-full border border-white/40 bg-[#FA9EBC]" />
-      </span>
+      {isDark ? (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M20.8 15.2A8.5 8.5 0 0 1 8.8 3.2 8.5 8.5 0 1 0 20.8 15.2Z" /></svg>
+      )}
     </button>
   );
 }

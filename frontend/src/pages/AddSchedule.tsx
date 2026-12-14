@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import ScheduleForm from '../components/ScheduleForm';
 import { addSchedule } from '../api/schedules';
 import { ServiceScheduleInput } from '../types';
+import AppDialog from '../components/AppDialog';
 
 export default function AddSchedule() {
   const navigate = useNavigate();
@@ -19,14 +20,12 @@ export default function AddSchedule() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold text-church-navy mb-6">Create Service Schedule</h1>
-
+    <AppDialog title="Create service schedule" onClose={() => navigate('/schedules')}>
       <ScheduleForm
         submitLabel="Save Schedule"
         onSubmit={handleSubmit}
         onCancel={() => navigate('/schedules')}
       />
-    </div>
+    </AppDialog>
   );
 }

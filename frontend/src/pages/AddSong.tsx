@@ -5,6 +5,7 @@ import { addSong } from '../api/songs';
 import { SongSection } from '../types';
 import { ALL_KEYS } from '../utils/transpose';
 import SongSectionsEditor, { createSection } from '../components/SongSectionsEditor';
+import AppDialog from '../components/AppDialog';
 
 export default function AddSong() {
   const navigate = useNavigate();
@@ -47,9 +48,7 @@ export default function AddSong() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <h1 className="text-2xl font-bold text-church-navy mb-6">Add New Song</h1>
-
+    <AppDialog title="Add new song" onClose={() => navigate('/songs')}>
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
         {/* Song info */}
         <div className="card flex flex-col gap-3">
@@ -121,6 +120,6 @@ export default function AddSong() {
           </button>
         </div>
       </form>
-    </div>
+    </AppDialog>
   );
 }

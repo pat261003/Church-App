@@ -38,7 +38,7 @@ Navy identifies navigation and primary actions. White working surfaces sit above
 Inter/system sans for application text; monospace only for chord alignment. Headings use restrained weight and a clear scale. Forms use at least 16px input text on phones to avoid focus zoom. Long titles wrap instead of being lost to ellipses.
 
 ## Layout
-Centered 72rem shell; narrower existing forms remain narrow. Mobile and tablet navigation below 1024px uses a compact header and a five-destination bottom bar. Safe-area-aware shared bottom offsets keep floating controls above navigation. Forms scroll with the document; save actions stay in flow. Tables own horizontal scrolling, never the entire page. Minimum target 44px for buttons.
+Centered 72rem shell; narrower existing forms remain narrow. Mobile and tablet navigation below 1024px uses a compact header, a vertical menu, and a five-destination bottom bar. The mobile theme control sits beside the menu button. Detail pages hide the bottom bar after inactivity and provide a clear reveal action. Safe-area-aware shared bottom offsets keep floating controls above navigation. Add/edit flows use centered desktop dialogs and full-screen phone/tablet dialogs with a fixed title/close row and sticky save actions. Tables own horizontal scrolling, never the entire page. Minimum target 44px for buttons.
 
 ## Elevation & Depth
 Cards use borders rather than decorative shadow. Overlays alone receive a soft shadow. No hover scaling on navigation.
@@ -47,11 +47,11 @@ Cards use borders rather than decorative shadow. Overlays alone receive a soft s
 12px cards, 8px controls, consistent line icons. Keep the circular church logo.
 
 ## Components
-Shared buttons provide hover, focus, pressed, disabled and busy states. Native select/date popups are intentional for phone accessibility. ConfirmModal owns destructive confirmations, focus containment and restoration. Library failures have a persistent Retry action and cannot masquerade as empty data. Search has a clear action and stale-response protection.
+Shared buttons provide hover, focus, pressed, disabled and busy states. Native select/date popups are intentional for phone accessibility. AppDialog owns add/edit flows, focus containment and restoration; nested editors save into the parent draft until the parent form is submitted. ConfirmModal owns destructive confirmations. The light/night theme follows the device until a user choice is stored. Offline status uses a short toast; the service worker and saved song/lineup library remain available without a permanent banner. Shared chord-sheet rendering supports legacy chord-over-lyric text and inline `[G]` anchors without changing the stored `SongSection.content` string contract.
 Reduced-motion preferences disable decorative animations. Scrollbars remain visible with semantic color tokens and system colors in high contrast.
 
 ## Do's and Don'ts
 - Preserve song navigation, transposition and saved content.
 - Use shared primitives for equivalent actions.
-- Do not layer a fixed save panel over a phone form.
+- Keep dialog save actions visible without hiding form fields.
 - Do not hide overflow to conceal unreadable lyrics or long names.

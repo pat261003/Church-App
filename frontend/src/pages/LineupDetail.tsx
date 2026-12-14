@@ -5,9 +5,10 @@ import { fetchLineup } from '../api/lineups';
 import { fetchSong } from '../api/songs';
 import { ServiceLineup, Song, SongSection } from '../types';
 import LyricsPlayer from '../components/LyricsPlayer';
+import ChordSheet from '../components/ChordSheet';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { formatDatePH } from '../utils/csv';
-import { transposeLyrics, transposeKey, ALL_KEYS, isChordLine } from '../utils/transpose';
+import { transposeKey, ALL_KEYS } from '../utils/transpose';
 
 const SWIPE_DISTANCE = 70;
 const SWIPE_VERTICAL_LIMIT = 90;
@@ -42,170 +43,7 @@ function normalizeExternalLink(link?: string | null) {
   return `https://${trimmed}`;
 }
 
-function getChordWrapColumnLimit() {
-  if (typeof window === 'undefined') return 64;
-
-  const width = window.innerWidth;
-
-  if (width <= 340) return 28;
-  if (width <= 380) return 32;
-  if (width <= 430) return 36;
-  if (width <= 640) return 44;
-  if (width <= 768) return 56;
-
-  return 72;
-}
-
-function isInsideChordToken(chordLine: string, index: number) {
-  const currentChar = chordLine[index] || '';
-  const previousChar = chordLine[index - 1] || '';
-
-  return /\S/.test(currentChar) && /\S/.test(previousChar);
-}
-
-function findSafeChordLineBreak(
-  lyricLine: string,
-  chordLine: string,
-  start: number,
-  maxColumns: number,
-  maxLength: number
-) {
-  const hardEnd = Math.min(start + maxColumns, maxLength);
-
-  if (hardEnd >= maxLength) return maxLength;
-
-  for (let i = hardEnd; i > start + 8; i--) {
-    if (/\s/.test(lyricLine[i] || '') && !isInsideChordToken(chordLine, i)) {
-      return i;
-    }
-  }
-
-  for (let i = hardEnd; i < maxLength; i++) {
-    if (/\s/.test(lyricLine[i] || '') && !isInsideChordToken(chordLine, i)) {
-      return i;
-    }
-  }
-
-  return maxLength;
-}
-
-function wrapChordLyricPair(chordLine: string, lyricLine: string) {
-  const maxLength = Math.max(chordLine.length, lyricLine.length);
-  const maxColumns = getChordWrapColumnLimit();
-
-  const paddedChordLine = chordLine.padEnd(maxLength, ' ');
-  const paddedLyricLine = lyricLine.padEnd(maxLength, ' ');
-
-  const chunks: { chord: string; lyric: string }[] = [];
-  let start = 0;
-
-  while (start < maxLength) {
-    const end = findSafeChordLineBreak(
-      paddedLyricLine,
-      paddedChordLine,
-      start,
-      maxColumns,
-      maxLength
-    );
-
-    const chord = paddedChordLine.slice(start, end).trimEnd();
-    const lyric = paddedLyricLine.slice(start, end).trimEnd();
-
-    if (chord || lyric) {
-      chunks.push({
-        chord,
-        lyric,
-      });
-    }
-
-    start = end;
-
-    while (
-      start < maxLength &&
-      paddedLyricLine[start] === ' ' &&
-      paddedChordLine[start] === ' '
-    ) {
-      start++;
-    }
-  }
-
-  return chunks;
-}
-
-function renderChordOverLyric(chordLine: string, lyricLine: string, keyPrefix: string) {
-  const chunks = wrapChordLyricPair(chordLine, lyricLine);
-
-  return (
-    <div key={keyPrefix} className="accurate-wrapped-pair">
-      {chunks.map((chunk, index) => (
-        <div key={`${keyPrefix}-${index}`} className="accurate-wrapped-chunk">
-          <div className="accurate-chord-line">
-            {chunk.chord || ' '}
-          </div>
-
-          <div className="accurate-lyric-line">
-            {chunk.lyric || ' '}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function renderSongLines(content: string) {
-  const lines = content.split('\n');
-  const rendered = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    const currentLine = lines[i];
-    const nextLine = lines[i + 1];
-
-    if (
-      isChordLine(currentLine) &&
-      nextLine !== undefined &&
-      !isChordLine(nextLine)
-    ) {
-      rendered.push(renderChordOverLyric(currentLine, nextLine, `pair-${i}`));
-      i++;
-      continue;
-    }
-
-    if (isChordLine(currentLine)) {
-      rendered.push(
-        <div key={`chords-${i}`} className="chord-only-line">
-          {currentLine.trim().split(/\s+/).map((chord, chordIndex) => (
-            <span key={chordIndex} className="chord-name mr-6">
-              {chord}
-            </span>
-          ))}
-        </div>
-      );
-      continue;
-    }
-
-    rendered.push(
-      <div key={`line-${i}`} className="lyric-only-line">
-        {currentLine || ' '}
-      </div>
-    );
-  }
-
-  return rendered;
-}
-
 type LyricsDisplayMode = 'chords' | 'lyrics';
-
-function renderLyricsOnlyLines(content: string) {
-  return content
-    .split('\n')
-    .filter(line => !isChordLine(line))
-    .map(line => line.replace(/\[[^\]]+\]/g, '').trim())
-    .map((line, index) => (
-      <div key={`lyrics-only-${index}`} className="lyric-only-line text-base leading-8">
-        {line || ' '}
-      </div>
-    ));
-}
 
 function LyricsViewTabs({
   mode,
@@ -254,8 +92,6 @@ function LyricsSection({
   originalKey: string;
   displayMode: LyricsDisplayMode;
 }) {
-  const content = transposeLyrics(section.content, originalKey, currentKey);
-
   return (
     <div className="mb-6">
       <span className="section-label mb-2 inline-block">
@@ -269,9 +105,13 @@ function LyricsSection({
             : 'chord-lyrics-box text-[15px] sm:text-base bg-church-lightblue rounded-lg p-4 max-w-full'
         }
       >
-        {displayMode === 'chords'
-          ? renderSongLines(content)
-          : renderLyricsOnlyLines(content)}
+        <ChordSheet
+          content={section.content}
+          fromKey={originalKey}
+          toKey={currentKey}
+          showChords={displayMode === 'chords'}
+          className={displayMode === 'chords' ? 'font-mono text-[12px] sm:text-sm' : 'text-[15px] sm:text-base leading-8'}
+        />
       </div>
     </div>
   );
@@ -289,7 +129,7 @@ function FloatingAutoScrollControls({
   setScrollSpeed: Dispatch<SetStateAction<number>>;
 }) {
   function decreaseSpeed() {
-    setScrollSpeed(prev => Math.max(5, prev - 5));
+    setScrollSpeed(prev => Math.max(1, prev > 10 ? prev - 5 : prev - 1));
   }
 
   function increaseSpeed() {

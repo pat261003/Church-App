@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import LineupForm from '../components/LineupForm';
 import { addLineup } from '../api/lineups';
 import { ServiceLineupInput } from '../types';
+import AppDialog from '../components/AppDialog';
 
 export default function AddLineup() {
   const navigate = useNavigate();
@@ -19,14 +20,12 @@ export default function AddLineup() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <h1 className="text-2xl font-bold text-church-navy mb-6">Create Song Lineup</h1>
-
+    <AppDialog title="Create song lineup" onClose={() => navigate('/lineups')}>
       <LineupForm
         submitLabel="Save Lineup"
         onSubmit={handleSubmit}
         onCancel={() => navigate('/lineups')}
       />
-    </div>
+    </AppDialog>
   );
 }

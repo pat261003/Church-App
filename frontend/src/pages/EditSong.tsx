@@ -6,6 +6,7 @@ import { Song, SongSection } from '../types';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { ALL_KEYS } from '../utils/transpose';
 import SongSectionsEditor, { withClientIds } from '../components/SongSectionsEditor';
+import AppDialog from '../components/AppDialog';
 
 export default function EditSong() {
   const { id } = useParams<{ id: string }>();
@@ -65,13 +66,11 @@ export default function EditSong() {
     }
   }
 
-  if (loading) return <LoadingSpinner label="Loading song..." />;
-  if (!song) return <p className="text-center text-gray-400 py-12">Song not found.</p>;
+  if (loading) return <AppDialog title="Edit song" onClose={() => navigate(`/songs/${id}`)}><LoadingSpinner label="Loading song..." /></AppDialog>;
+  if (!song) return <AppDialog title="Edit song" onClose={() => navigate(`/songs/${id}`)}><p className="text-center text-gray-400 py-12">Song not found.</p></AppDialog>;
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <h1 className="text-2xl font-bold text-church-navy mb-6">Edit Song</h1>
-
+    <AppDialog title="Edit song" onClose={() => navigate(`/songs/${id}`)}>
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
         <div className="card flex flex-col gap-3">
           <h2 className="font-semibold text-primary">Song Info</h2>
@@ -135,6 +134,6 @@ export default function EditSong() {
           </button>
         </div>
       </form>
-    </div>
+    </AppDialog>
   );
 }
