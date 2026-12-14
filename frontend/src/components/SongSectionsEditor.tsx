@@ -518,34 +518,26 @@ function SortableSection({
     id: section.client_id || section.id || String(index),
   });
   const style = { transform: CSS.Transform.toString(transform), transition };
-  const previewMode = sectionMode;
-  const lyricPreview = getLyricsOnlyText(section.content).split('\n').find(line => line.trim()) || 'No lyrics added yet';
-
   return (
-    <div ref={setNodeRef} style={style} className={`border border-slate-300 rounded-2xl p-3 sm:p-4 bg-white ${isDragging ? 'opacity-70 shadow-lg' : ''}`}>
-      <div className="flex items-start gap-3">
-        <button type="button" {...attributes} {...listeners} className="flex h-11 w-11 shrink-0 cursor-grab items-center justify-center rounded-xl bg-church-lightblue text-primary active:cursor-grabbing touch-none border border-slate-300" aria-label={`Drag to reorder ${section.section_type}. Use keyboard controls if needed.`} title="Drag to reorder">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+    <div ref={setNodeRef} style={style} className={`song-section-card border border-slate-300 rounded-2xl p-3 sm:p-4 bg-white ${isDragging ? 'opacity-70 shadow-lg' : ''}`}>
+      <div className="flex items-start gap-2">
+        <button type="button" {...attributes} {...listeners} className="flex h-10 w-10 shrink-0 cursor-grab items-center justify-center rounded-xl bg-church-lightblue text-primary active:cursor-grabbing touch-none border border-slate-300" aria-label={`Drag to reorder ${section.section_type}. Use keyboard controls if needed.`} title="Drag to reorder">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div className="min-w-0">
-              <h3 className="font-semibold text-church-navy break-words">{section.section_type || 'Untitled section'}</h3>
-              <p className="text-xs text-gray-500 mt-1 line-clamp-2">{lyricPreview}</p>
-            </div>
-            {sectionMode === 'edit' && <div className="flex gap-2 flex-wrap">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold text-church-navy break-words">{section.section_type || 'Untitled section'}</h3>
+          {sectionMode === 'edit' && <div className="mt-2 flex flex-wrap gap-2">
               <button type="button" className="btn-secondary text-xs" onClick={onEdit}>Edit section</button>
               <button type="button" className="btn-quiet-danger" onClick={onRemove}>Remove</button>
-            </div>}
-          </div>
-          <div className="mt-3">
-            {sectionMode === 'edit' ? (
-              <div className="rounded-xl border border-slate-200 bg-church-lightblue p-3 text-base leading-relaxed text-church-navy break-words">
-                <ChordSheet content={section.content} />
-              </div>
-            ) : <SavedLookPreview sections={[section]} mode={previewMode} />}
-          </div>
+          </div>}
         </div>
+      </div>
+      <div className="song-section-content mt-3 w-full min-w-0">
+        {sectionMode === 'edit' ? (
+          <div className="rounded-xl border border-slate-200 bg-church-lightblue p-3 text-base leading-relaxed text-church-navy break-words">
+            <ChordSheet content={section.content} />
+          </div>
+        ) : <SavedLookPreview sections={[section]} mode={sectionMode} />}
       </div>
     </div>
   );
@@ -631,15 +623,14 @@ export default function SongSectionsEditor({
     if (!sectionDraft?.section_type.trim()) return toast.error('Section name is required');
     if (!sectionDraft.content.trim()) return toast.error('Add lyrics or chords before saving this section');
     const saved = { ...sectionDraft, section_type: sectionDraft.section_type.trim(), content: normalizeSongTextPreserveSpacing(sectionDraft.content) };
-    if (editingSectionIndex === null) {
-      setSections(prev => reorderSections([...prev, { ...saved, section_order: prev.length }]));
-    } else {
-      setSections(prev => reorderSections(prev.map((section, index) => index === editingSectionIndex ? saved : section)));
-    }
+    const nextSections = editingSectionIndex === null
+      ? [...sections, { ...saved, section_order: sections.length }]
+      : sections.map((section, index) => index === editingSectionIndex ? saved : section);
+    setSections(reorderSections(nextSections));
     setNewSectionName(saved.section_type);
     setSectionDraft(null);
     setEditingSectionIndex(null);
-    toast.success(`Section updated in this form. Tap ${saveActionLabel} to save the song.`);
+    toast.success(`Section saved to the edit form. You can edit another section or tap ${saveActionLabel} to save the whole song.`);
   }
 
   function addSection() {
@@ -708,7 +699,7 @@ export default function SongSectionsEditor({
       // Ignore localStorage errors.
     }
 
-    toast.success(`Sections updated in this form. Tap ${saveActionLabel} to save the song.`);
+    toast.success(`Sections saved to this form. Tap ${saveActionLabel} to save the whole song.`);
   }
 
   function handleDragEnd(event: DragEndEvent) {
@@ -727,7 +718,7 @@ export default function SongSectionsEditor({
   }
 
   return (
-    <div className="card flex flex-col gap-4">
+    <div className="song-sections-editor card flex flex-col gap-4">
       <datalist id="section-suggestions">
         {SECTION_SUGGESTIONS.map(section => (
           <option key={section} value={section} />
@@ -803,7 +794,7 @@ export default function SongSectionsEditor({
                 onClick={handleAutoSplitSong}
                 className="btn-primary text-sm flex-1 py-3"
               >
-                {hasExistingSongContent ? 'Apply sections to song form' : 'Apply split to song form'}
+                {hasExistingSongContent ? 'Save Sections to Form' : 'Save Split to Form'}
               </button>
 
               <button
@@ -873,7 +864,7 @@ export default function SongSectionsEditor({
           </div>
           <ChordContentEditor value={sectionDraft.content} onChange={value => setSectionDraft(current => current ? { ...current, content: value } : current)} />
           <div className="form-actions">
-            <button type="submit" className="btn-primary">Apply section</button>
+            <button type="submit" className="btn-primary">Save Changes</button>
             <button type="button" className="btn-secondary" onClick={() => { setSectionDraft(null); setEditingSectionIndex(null); }}>Cancel</button>
           </div>
         </form>

@@ -79,7 +79,7 @@ export default function EditSong() {
 
   return (
     <AppDialog title="Edit song" onClose={() => navigate(`/songs/${id}`)}>
-      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form noValidate onSubmit={handleSubmit} className="song-edit-form flex flex-col gap-5">
         <div className="card flex flex-col gap-3">
           <h2 className="font-semibold text-primary">Song Info</h2>
 
@@ -133,8 +133,8 @@ export default function EditSong() {
           <button type="button" className="btn-secondary" onClick={() => navigate(`/songs/${id}`)}>View Song</button>
         </div>}
 
-        <div className="flex gap-3">
-          <button type="submit" disabled={submitting} className="btn-primary flex-1">
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" disabled={submitting} className="btn-primary min-w-0 flex-1">
             {submitting ? 'Saving...' : 'Save Changes'}
           </button>
 
