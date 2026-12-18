@@ -539,6 +539,7 @@ export default function PrintLineup() {
   }, [id]);
 
   useLayoutEffect(() => {
+    if (loading) return;
     const root = rootRef.current;
     if (!root) return;
     const updateWidth = () => setRootWidth(Math.round(root.getBoundingClientRect().width));
@@ -546,7 +547,7 @@ export default function PrintLineup() {
     const observer = new ResizeObserver(updateWidth);
     observer.observe(root);
     return () => observer.disconnect();
-  }, [lineup]);
+  }, [lineup, loading]);
 
   useEffect(() => {
     if (!lineup) return;
