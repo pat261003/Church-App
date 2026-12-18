@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useParams } from 'react-router-dom';
 import { fetchLineup } from '../api/lineups';
 import { fetchSong } from '../api/songs';
@@ -12,6 +13,11 @@ import { formatDatePH } from '../utils/csv';
 
 const SHARP_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const PRINT_CHORD_COLORS = [
+  { id: 'navy', label: 'Navy', value: '#164a9c', outline: '#b8c7df' },
+  { id: 'red', label: 'Red', value: '#b42318', outline: '#e7aaa6' },
+  { id: 'teal', label: 'Teal', value: '#0f766e', outline: '#9accc6' },
+] as const;
 
 function normalizeToSharp(note: string) {
   const index = FLAT_KEYS.indexOf(note);
@@ -286,7 +292,8 @@ export default function PrintLineup() {
   const [lineup, setLineup] = useState<ServiceLineup | null>(null);
   const [songsById, setSongsById] = useState<Record<string, Song>>({});
   const [loading, setLoading] = useState(true);
-  const printed = useRef(false);
+  const [lyricsSize, setLyricsSize] = useState(9);
+  const [chordColorId, setChordColorId] = useState<(typeof PRINT_CHORD_COLORS)[number]['id']>('navy');
 
   useEffect(() => {
     if (!id) return;
@@ -333,13 +340,6 @@ export default function PrintLineup() {
     loadLineupAndSongs();
   }, [id]);
 
-  useEffect(() => {
-    if (!loading && lineup && !printed.current) {
-      printed.current = true;
-      setTimeout(() => window.print(), 600);
-    }
-  }, [loading, lineup]);
-
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -352,8 +352,50 @@ export default function PrintLineup() {
     return <p className="text-center py-12">Lineup not found.</p>;
   }
 
+  const selectedChordColor = PRINT_CHORD_COLORS.find(color => color.id === chordColorId) || PRINT_CHORD_COLORS[0];
+  const previewStyle = {
+    '--print-lyrics-size': `${lyricsSize}pt`,
+    '--print-chord-color': selectedChordColor.value,
+    '--print-chord-outline': selectedChordColor.outline,
+  } as CSSProperties;
+
   return (
-    <main className="print-lineup-root">
+    <main className="print-lineup-root" style={previewStyle}>
+      <div className="no-print print-preview-controls" aria-label="Print preview controls">
+        <div className="print-preview-size" role="group" aria-label="Lyrics and chord text size">
+          <span className="print-preview-control-label">Text size</span>
+          <button
+            type="button"
+            className="print-preview-size__button"
+            aria-label="Decrease printed lyrics size"
+            disabled={lyricsSize <= 7}
+            onClick={() => setLyricsSize(size => Math.max(7, size - 1))}
+          >A−</button>
+          <output className="print-preview-size__value" aria-live="polite">{lyricsSize} pt</output>
+          <button
+            type="button"
+            className="print-preview-size__button"
+            aria-label="Increase printed lyrics size"
+            disabled={lyricsSize >= 14}
+            onClick={() => setLyricsSize(size => Math.min(14, size + 1))}
+          >A+</button>
+        </div>
+        <div className="print-preview-colors" role="group" aria-label="Chord color">
+          <span className="print-preview-control-label">Chord color</span>
+          {PRINT_CHORD_COLORS.map(color => (
+            <button
+              key={color.id}
+              type="button"
+              className={`print-preview-color${chordColorId === color.id ? ' is-selected' : ''}`}
+              aria-pressed={chordColorId === color.id}
+              onClick={() => setChordColorId(color.id)}
+            >
+              <span aria-hidden="true" style={{ backgroundColor: color.value }} />
+              {color.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <section className="print-lineup-cover">
         <header className="print-lineup-cover__header">
           <img src="/logo.jpg" alt="Full Gospel Faith Temple logo" />
