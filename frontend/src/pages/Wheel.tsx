@@ -16,6 +16,7 @@ type WheelData = {
   attendanceDate: string;
   sourceLabel: string;
   removeWinner: boolean;
+  raceDurationSeconds: number;
   spinning: boolean;
   rotation: number;
   winner: string;
@@ -273,6 +274,7 @@ function createWheel(index: number, overrides?: Partial<WheelData>): WheelData {
     attendanceDate: getTodayDate(),
     sourceLabel: 'Manual',
     removeWinner: false,
+    raceDurationSeconds: 10,
     spinning: false,
     rotation: 0,
     winner: '',
@@ -298,6 +300,7 @@ function getInitialWheels(): WheelData[] {
           attendanceDate: wheel.attendanceDate || getTodayDate(),
           sourceLabel: wheel.sourceLabel || 'Manual',
           removeWinner: Boolean(wheel.removeWinner),
+          raceDurationSeconds: [5, 10, 15, 30, 60].includes(Number(wheel.raceDurationSeconds)) ? Number(wheel.raceDurationSeconds) : 10,
           spinning: false,
           previewWinner: '',
           results: Array.isArray(wheel.results) ? wheel.results : [],
@@ -329,68 +332,153 @@ function getInitialWheels(): WheelData[] {
   ];
 }
 
-function SledRace({ entries, onWinner }: { entries: string[]; onWinner: (winner: string) => void }) {
-  const [race, setRace] = useState<{ racers: string[]; winnerIndex: number; durations: number[] } | null>(null);
+function SledIllustration() {
+  return (
+    <svg className="sled-racer__art" viewBox="0 0 54 42" role="img" aria-label="Santa in a sled">
+      <path d="M5 30h42l-5 5H13c-4 0-7-2-8-5Z" fill="#b42336" />
+      <path d="M8 36h34c-2 3-5 4-9 4H16c-4 0-7-1-8-4Z" fill="none" stroke="#7c1d2b" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M12 26 9 20h26l7 10H14Z" fill="#e54c4c" />
+      <circle cx="27" cy="15" r="10" fill="#f5c6a5" />
+      <path d="M17 12c1-8 15-12 21-3-5-1-9 0-13 3h-8Z" fill="#c3263d" />
+      <path d="M16 12h24" stroke="#fff4df" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="23.5" cy="15" r="1" fill="#28344d" />
+      <circle cx="31.5" cy="15" r="1" fill="#28344d" />
+      <path d="M20 20c2 3 11 4 14 0" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="37.5" cy="5" r="3" fill="#fff4df" />
+      <path d="m19 25 4 5m6-5 4 5" stroke="#ffe7b3" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+type RaceState = {
+  racers: string[];
+  winnerIndex: number;
+  durations: number[];
+  durationMs: number;
+  phase: 'racing' | 'finished';
+};
+
+const RACE_DURATIONS = [5, 10, 15, 30, 60];
+
+function SledRace({
+  entries,
+  durationSeconds,
+  onDurationChange,
+  onWinner,
+  onRaceRunningChange,
+}: {
+  entries: string[];
+  durationSeconds: number;
+  onDurationChange: (duration: number) => void;
+  onWinner: (winner: string) => void;
+  onRaceRunningChange: (isRunning: boolean) => void;
+}) {
+  const [race, setRace] = useState<RaceState | null>(null);
   const [winner, setWinner] = useState('');
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
   const onWinnerRef = useRef(onWinner);
   onWinnerRef.current = onWinner;
+  const onRaceRunningChangeRef = useRef(onRaceRunningChange);
+  onRaceRunningChangeRef.current = onRaceRunningChange;
+
+  useEffect(() => () => onRaceRunningChangeRef.current(false), []);
 
   useEffect(() => {
-    if (!race) return;
+    if (!race || race.phase !== 'racing') return;
     const winnerName = race.racers[race.winnerIndex];
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timeout = window.setTimeout(() => {
+    const finishAt = Date.now() + race.durationMs;
+    const countdownInterval = window.setInterval(() => {
+      const left = Math.max(0, finishAt - Date.now());
+      setRemainingSeconds(Math.ceil(left / 1000));
+    }, 1000);
+    const finishTimeout = window.setTimeout(() => {
+      window.clearInterval(countdownInterval);
+      setRemainingSeconds(0);
       setWinner(winnerName);
-      setRace(null);
+      setRace(current => current ? { ...current, phase: 'finished' } : current);
+      onRaceRunningChangeRef.current(false);
       onWinnerRef.current(winnerName);
-    }, reducedMotion ? 250 : race.durations[race.winnerIndex]);
-    return () => window.clearTimeout(timeout);
+    }, race.durationMs);
+    return () => {
+      window.clearInterval(countdownInterval);
+      window.clearTimeout(finishTimeout);
+    };
   }, [race]);
 
   function startRace() {
-    if (entries.length < 2 || race) return;
+    if (entries.length < 2 || race?.phase === 'racing') return;
     const winnerIndex = Math.floor(Math.random() * entries.length);
+    const durationMs = durationSeconds * 1000;
+    onRaceRunningChangeRef.current(true);
     setWinner('');
+    setRemainingSeconds(durationSeconds);
     setRace({
       racers: [...entries],
       winnerIndex,
-      durations: entries.map((_, index) => index === winnerIndex ? 3600 : 4800 + Math.random() * 1800),
+      durationMs,
+      phase: 'racing',
+      durations: entries.map((_, index) => index === winnerIndex ? durationMs : durationMs * (1.15 + Math.random() * 0.32)),
     });
   }
 
   return (
-    <div className="card min-w-0 w-full flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
+    <div className="sled-race-card min-w-0 w-full flex flex-col gap-4">
+      <div className="sled-race-heading">
+        <div className="min-w-0">
           <h2 className="font-bold text-primary">Sled race</h2>
-          <p className="text-sm text-gray-500 mt-1">First sled to the finish line wins.</p>
+          <p className="text-sm text-gray-500 mt-1">Pick the race time, then watch the names race to the finish.</p>
         </div>
-        <button type="button" className="btn-primary" onClick={startRace} disabled={entries.length < 2 || Boolean(race)}>
-          {race ? 'Race in progress…' : 'Start race'}
+        <label className="sled-race-duration">
+          <span>Race length</span>
+          <select
+            value={durationSeconds}
+            onChange={event => onDurationChange(Number(event.target.value))}
+            disabled={race?.phase === 'racing'}
+            className="input-field"
+            aria-label="Race duration"
+          >
+            {RACE_DURATIONS.map(seconds => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
+          </select>
+        </label>
+      </div>
+
+      <div className="sled-race-toolbar">
+        <p className="sled-race-countdown" aria-live="polite">
+          {race?.phase === 'racing' ? `Racing · ${remainingSeconds}s left` : race?.phase === 'finished' ? 'Race finished' : 'Ready at the starting line'}
+        </p>
+        <button type="button" className="btn-primary" onClick={startRace} disabled={entries.length < 2 || race?.phase === 'racing'}>
+          {race?.phase === 'racing' ? 'Race in progress…' : race?.phase === 'finished' ? 'Race again' : 'Start race'}
         </button>
       </div>
 
       {entries.length < 2 ? (
-        <p className="rounded-xl bg-primary-light p-4 text-sm text-gray-600">Add at least two names or numbers to start a race.</p>
+        <p className="sled-race-empty">Load attendees from the attendance tab or add at least two names in Entries to start.</p>
       ) : (
         <div className="sled-race-tracklist" aria-label="Race lanes">
           {(race?.racers || entries).map((entry, index) => (
             <div className="sled-race-lane" key={`${entry}-${index}`}>
-              <span className="sled-race-name" title={entry}>{entry}</span>
-              <div className="sled-race-track">
+              <div className="sled-race-lane__name">
+                <span className="sled-race-lane__number">{index + 1}</span>
+                <span className="sled-race-name" title={entry}>{entry}</span>
+                {winner && race?.winnerIndex === index && <span className="sled-race-lane__winner" aria-label="Winner">1st</span>}
+              </div>
+              <div className={`sled-race-track${winner && race?.winnerIndex === index ? ' is-winner' : ''}`}>
+                <span className="sled-race-track__snow" aria-hidden="true" />
                 <span className="sled-race-finish" aria-hidden="true" />
                 <span
-                  className={`sled-racer${race ? ' is-racing' : ''}`}
-                  style={race ? { animationDuration: `${race.durations[index]}ms` } : undefined}
+                  className={`sled-racer-runner${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}`}
+                  style={race ? { animationDuration: `${race.durations[index]}ms`, animationPlayState: race.phase === 'finished' ? 'paused' : 'running' } : undefined}
                   aria-hidden="true"
-                >🛷</span>
+                >
+                  <SledIllustration />
+                </span>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      {winner && <div className="sled-race-winner" role="status" aria-live="polite">🏁 Winner: <strong>{winner}</strong></div>}
+      {winner && <div className="sled-race-winner" role="status" aria-live="polite"><span aria-hidden="true">🏁</span><span>Winner</span><strong>{winner}</strong></div>}
     </div>
   );
 }
@@ -399,6 +487,8 @@ export default function Wheel() {
   const [wheels, setWheels] = useState<WheelData[]>(() => getInitialWheels());
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [activePanels, setActivePanels] = useState<Record<string, 'entries' | 'results'>>({});
+  const [attendanceLoading, setAttendanceLoading] = useState<Record<string, 'replace' | 'append' | null>>({});
+  const [racingWheels, setRacingWheels] = useState<Record<string, boolean>>({});
   const [wheelSize, setWheelSize] = useState(() => {
     const savedSize = Number(localStorage.getItem('wheel-size') || 520);
 
@@ -539,11 +629,15 @@ export default function Wheel() {
 
     if (!wheel) return;
 
+    setAttendanceLoading(current => ({ ...current, [wheelId]: mode }));
     try {
       const records = await fetchAttendance(wheel.attendanceDate);
-      const names = records
-        .map(record => record.full_name?.trim())
-        .filter(Boolean);
+      const names = Array.from(new Map(
+        records
+          .map(record => record.full_name?.trim())
+          .filter(Boolean)
+          .map(name => [name.toLocaleLowerCase(), name] as const)
+      ).values());
 
       if (names.length === 0) {
         toast.error('No attendees found for this date');
@@ -552,19 +646,25 @@ export default function Wheel() {
 
       updateWheel(wheelId, currentWheel => {
         const current = parseEntries(currentWheel.entryText);
+        const currentNames = new Set(current.map(name => name.toLocaleLowerCase()));
+        const additions = names.filter(name => !currentNames.has(name.toLocaleLowerCase()));
 
         return {
           ...currentWheel,
           entryText: mode === 'replace'
             ? names.join('\n')
-            : [...current, ...names].join('\n'),
+            : [...current, ...additions].join('\n'),
           sourceLabel: `Attendance ${currentWheel.attendanceDate}`,
         };
       });
 
-      toast.success(`${names.length} attendee name(s) loaded`);
+      toast.success(mode === 'replace'
+        ? `${names.length} attendee name(s) loaded`
+        : `${names.length} attendee name(s) checked; existing entries kept once`);
     } catch {
-      toast.error('Failed to load attendance names');
+      toast.error('Could not load attendance. Check the date and connection, then retry.');
+    } finally {
+      setAttendanceLoading(current => ({ ...current, [wheelId]: null }));
     }
   }
 
@@ -716,7 +816,7 @@ export default function Wheel() {
           : 'min-h-[calc(100vh-5rem)]'
       }`}
     >
-      <div className="flex items-start justify-between gap-3 flex-wrap">
+      <div className="wheel-page-header flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-church-navy">
             Wheel of Names
@@ -727,8 +827,8 @@ export default function Wheel() {
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-wrap">
-          <div className="rounded-xl bg-[rgb(var(--color-surface))] px-3 py-2 shadow-sm">
+        <div className="wheel-page-controls flex flex-col sm:flex-row sm:items-center gap-3 flex-wrap">
+          <div className="wheel-size-control rounded-xl bg-[rgb(var(--color-surface))] px-3 py-2 shadow-sm">
             <div className="flex items-center justify-between gap-3 mb-1">
               <label className="text-xs font-bold text-primary uppercase tracking-wide">
                 Wheel Size
@@ -776,7 +876,7 @@ export default function Wheel() {
             </div>
           </div>
 
-          <div className="flex gap-2 flex-wrap">
+          <div className="wheel-page-actions flex gap-2 flex-wrap">
             <button
               type="button"
               onClick={toggleFullscreen}
@@ -843,13 +943,13 @@ export default function Wheel() {
               </div>
 
               <div className="inline-flex w-full sm:w-fit rounded-xl border border-church-border bg-[rgb(var(--color-surface))] p-1" role="group" aria-label="Choose a random activity">
-                <button type="button" onClick={() => updateWheel(wheel.id, { mode: 'wheel' })} aria-pressed={wheel.mode === 'wheel'} className={`flex-1 sm:flex-none rounded-lg px-4 py-2 text-sm font-bold min-h-11 ${wheel.mode === 'wheel' ? 'bg-primary text-white' : 'text-primary hover:bg-primary-light'}`}>Wheel</button>
-                <button type="button" onClick={() => updateWheel(wheel.id, { mode: 'race' })} aria-pressed={wheel.mode === 'race'} className={`flex-1 sm:flex-none rounded-lg px-4 py-2 text-sm font-bold min-h-11 ${wheel.mode === 'race' ? 'bg-primary text-white' : 'text-primary hover:bg-primary-light'}`}>Sled race</button>
+                <button type="button" onClick={() => updateWheel(wheel.id, { mode: 'wheel' })} aria-pressed={wheel.mode === 'wheel'} disabled={racingWheels[wheel.id]} className={`flex-1 sm:flex-none rounded-lg px-4 py-2 text-sm font-bold min-h-11 disabled:opacity-50 ${wheel.mode === 'wheel' ? 'bg-primary text-white' : 'text-primary hover:bg-primary-light'}`}>Wheel</button>
+                <button type="button" onClick={() => updateWheel(wheel.id, { mode: 'race' })} aria-pressed={wheel.mode === 'race'} disabled={racingWheels[wheel.id]} className={`flex-1 sm:flex-none rounded-lg px-4 py-2 text-sm font-bold min-h-11 disabled:opacity-50 ${wheel.mode === 'race' ? 'bg-primary text-white' : 'text-primary hover:bg-primary-light'}`}>Sled race</button>
               </div>
 
-              <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.55fr)] gap-4 items-start">
+              <div className="wheel-stage-grid grid grid-cols-1 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.55fr)] gap-4 items-start">
                 {/* Wheel - left side */}
-                {wheel.mode === 'wheel' ? <div className="flex flex-col items-center gap-3 overflow-hidden min-w-0">
+                {wheel.mode === 'wheel' ? <div className="wheel-play-area order-1 xl:order-1 flex flex-col items-center gap-3 overflow-hidden min-w-0">
                   <div className="text-center">
                     <h2 className="font-bold text-primary">
                       Random Wheel
@@ -866,9 +966,7 @@ export default function Wheel() {
                     disabled={wheel.spinning || entries.length < 2}
                     aria-label="Spin the wheel"
                     title="Click to spin the wheel"
-                    className={`relative max-w-full flex items-center justify-center bg-transparent border-0 p-0 rounded-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 transition-transform ${
-                      wheel.spinning ? 'wheel-zooming' : 'hover:scale-[1.03] active:scale-95'
-                    }`}
+                    className="wheel-spin-button relative max-w-full flex items-center justify-center bg-transparent border-0 p-0 rounded-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-70 transition-transform hover:scale-[1.02] active:scale-[0.98]"
                     style={{
                       width: wheelSize,
                       height: wheelSize,
@@ -877,8 +975,8 @@ export default function Wheel() {
                     }}
                   >
                     {/* Pointer */}
-                    <div className="absolute -top-1 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
-                      <div className="w-0 h-0 border-l-[16px] border-r-[16px] border-t-[30px] border-l-transparent border-r-transparent border-t-primary drop-shadow" />
+                    <div className={`wheel-pointer absolute -top-1 left-1/2 -translate-x-1/2 z-20 pointer-events-none${wheel.spinning ? ' is-spinning' : ''}`}>
+                      <div className="wheel-pointer__tip w-0 h-0 border-l-[16px] border-r-[16px] border-t-[30px] border-l-transparent border-r-transparent border-t-primary drop-shadow" />
                     </div>
 
                     {wheel.spinning && (
@@ -896,7 +994,7 @@ export default function Wheel() {
                     )}
 
                     <div
-                      className="max-w-full rounded-full transition-transform ease-out pointer-events-none"
+                      className={`wheel-disc max-w-full rounded-full pointer-events-none${wheel.spinning ? ' is-spinning' : ''}`}
                       style={{
                         width: Math.max(wheelSize - 30, 280),
                         height: Math.max(wheelSize - 30, 280),
@@ -1022,8 +1120,11 @@ export default function Wheel() {
                   <p className="text-xs text-gray-400 text-center">
                     Tap the wheel itself or press the button to spin.
                   </p>
-                </div> : <SledRace
+                </div> : <div className="wheel-play-area order-2 xl:order-1 min-w-0"><SledRace
                   entries={entries}
+                  durationSeconds={wheel.raceDurationSeconds}
+                  onDurationChange={duration => updateWheel(wheel.id, { raceDurationSeconds: duration })}
+                  onRaceRunningChange={isRunning => setRacingWheels(current => current[wheel.id] === isRunning ? current : { ...current, [wheel.id]: isRunning })}
                   onWinner={value => {
                     const result: WheelResult = { id: createId('result'), value, source: `${wheel.sourceLabel} · Sled race`, created_at: new Date().toISOString() };
                     updateWheel(wheel.id, current => ({
@@ -1034,10 +1135,10 @@ export default function Wheel() {
                     }));
                     toast.success(`Race winner: ${value}`);
                   }}
-                />}
+                /></div>}
 
                 {/* Entries / Results - right side */}
-                <div className="card !p-0 overflow-hidden min-w-0">
+                <div className={`wheel-entries-area card !p-0 overflow-hidden min-w-0 ${wheel.mode === 'race' ? 'order-1 xl:order-2' : 'order-2 xl:order-2'}`}>
                   <div className="grid grid-cols-2 border-b border-church-border">
                     <button
                       type="button"
@@ -1095,37 +1196,44 @@ export default function Wheel() {
                           className="resize-none input-field min-h-[180px] xl:min-h-[260px] text-sm"
                         />
 
-                        <div className="rounded-xl bg-primary-light p-3">
-                          <p className="text-xs font-bold text-primary uppercase tracking-wide">
-                            Attendance Import
-                          </p>
+                        <div className="wheel-attendance-import rounded-xl bg-primary-light p-3">
+                          <div className="wheel-attendance-import__heading">
+                            <div>
+                              <p className="text-xs font-bold text-primary uppercase tracking-wide">Attendance import</p>
+                              <p className="text-xs text-gray-500 mt-1">Use the names registered for a date.</p>
+                            </div>
+                            {wheel.sourceLabel.startsWith('Attendance') && <span className="wheel-source-badge">Loaded</span>}
+                          </div>
 
-                          <label className="text-xs text-gray-500 mt-2 block">
+                          <label htmlFor={`wheel-attendance-date-${wheel.id}`} className="text-xs text-gray-500 mt-2 block">
                             Attendance date
                           </label>
 
                           <input
+                            id={`wheel-attendance-date-${wheel.id}`}
                             type="date"
                             value={wheel.attendanceDate}
                             onChange={e => updateWheel(wheel.id, { attendanceDate: e.target.value })}
                             className="input-field mt-1 text-sm"
                           />
 
-                          <div className="grid grid-cols-1 gap-2 mt-3">
+                          <div className="wheel-attendance-import__actions">
                             <button
                               type="button"
                               onClick={() => loadAttendanceNames(wheel.id, 'replace')}
-                              className="btn-secondary text-xs"
+                              className="btn-primary text-sm"
+                              disabled={Boolean(attendanceLoading[wheel.id]) || !wheel.attendanceDate}
                             >
-                              Replace with Attendees
+                              {attendanceLoading[wheel.id] === 'replace' ? 'Loading…' : 'Replace entries'}
                             </button>
 
                             <button
                               type="button"
                               onClick={() => loadAttendanceNames(wheel.id, 'append')}
-                              className="btn-secondary text-xs"
+                              className="btn-secondary text-sm"
+                              disabled={Boolean(attendanceLoading[wheel.id]) || !wheel.attendanceDate}
                             >
-                              Add Attendees
+                              {attendanceLoading[wheel.id] === 'append' ? 'Loading…' : 'Add new names'}
                             </button>
                           </div>
                         </div>
@@ -1186,7 +1294,7 @@ export default function Wheel() {
 
                         {rankedResults.length === 0 ? (
                           <div className="text-center py-12 text-gray-400">
-                            <p className="text-4xl mb-2">🎁</p>
+                            <div className="wheel-empty-mark" aria-hidden="true">0</div>
                             <p className="text-sm">No results yet.</p>
                           </div>
                         ) : (

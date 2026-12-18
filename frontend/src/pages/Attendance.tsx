@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import toast from 'react-hot-toast';
 import {
   fetchAttendance,
@@ -28,9 +28,14 @@ export default function Attendance() {
   const today = getTodayDate();
 
   const [date, setDate] = useState(today);
+  const selectedDateRef = useRef(date);
+  selectedDateRef.current = date;
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const registrationInFlight = useRef(false);
   const [search, setSearch] = useState('');
 
   const [fullName, setFullName] = useState('');
@@ -51,27 +56,31 @@ export default function Attendance() {
   const [scheduleNotice, setScheduleNotice] = useState<ScheduleNoticeState | null>(null);
   const [knownAttendees, setKnownAttendees] = useState<KnownAttendee[]>([]);
   const [nameFocused, setNameFocused] = useState(false);
+  const [highlightedSuggestion, setHighlightedSuggestion] = useState(0);
 
   useEffect(() => {
-    loadRecords();
-  }, [date]);
+    let currentRequest = true;
+    setLoading(true);
+    setLoadError(false);
+    setRecords([]);
+
+    fetchAttendance(date)
+      .then(data => {
+        if (currentRequest) setRecords(data);
+      })
+      .catch(() => {
+        if (currentRequest) setLoadError(true);
+      })
+      .finally(() => {
+        if (currentRequest) setLoading(false);
+      });
+
+    return () => { currentRequest = false; };
+  }, [date, refreshVersion]);
 
   useEffect(() => {
     loadKnownAttendees();
   }, []);
-
-  async function loadRecords() {
-    setLoading(true);
-
-    try {
-      const data = await fetchAttendance(date);
-      setRecords(data);
-    } catch {
-      toast.error('Failed to load attendance');
-    } finally {
-      setLoading(false);
-    }
-  }
 
   async function loadKnownAttendees() {
     try {
@@ -90,6 +99,7 @@ export default function Attendance() {
 
   function applyKnownAttendee(attendee: KnownAttendee) {
     setFullName(attendee.full_name);
+    setHighlightedSuggestion(0);
 
     if (attendee.contact_number) {
       setContact(attendee.contact_number);
@@ -105,6 +115,7 @@ export default function Attendance() {
   function handleFullNameChange(value: string) {
     setFullName(value);
     setNameFocused(true);
+    setHighlightedSuggestion(0);
 
     const match = knownAttendees.find(
       attendee => normalizeText(attendee.full_name) === normalizeText(value)
@@ -130,9 +141,10 @@ export default function Attendance() {
     setNameFocused(false);
   }
 
-  async function showScheduleNoticeForRegistrant(record: AttendanceRecord) {
+  async function showScheduleNoticeForRegistrant(record: AttendanceRecord, attendanceDate: string) {
     try {
-      const assignments = await checkScheduleAssignments(record.full_name, date);
+      const assignments = await checkScheduleAssignments(record.full_name, attendanceDate);
+      if (selectedDateRef.current !== attendanceDate) return;
 
       if (assignments.length === 0) {
         setScheduleNotice(null);
@@ -141,7 +153,7 @@ export default function Attendance() {
 
       setScheduleNotice({
         name: record.full_name,
-        date,
+        date: attendanceDate,
         assignments,
       });
 
@@ -163,16 +175,19 @@ export default function Attendance() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (registrationInFlight.current) return;
 
     if (!fullName.trim()) return toast.error('Full name is required');
     if (!ministry) return toast.error('Age/Gender group is required');
 
+    registrationInFlight.current = true;
     setSubmitting(true);
+    const attendanceDate = date;
 
     try {
       const record = await addAttendance({
         full_name: fullName,
-        attendance_date: date,
+        attendance_date: attendanceDate,
         contact_number: contact,
         ministry_group: ministry,
         notes,
@@ -210,11 +225,12 @@ export default function Attendance() {
 
       toast.success(`${record.full_name} registered at ${formatTimePH(record.entered_at)}`);
 
-      await showScheduleNoticeForRegistrant(record);
+      void showScheduleNoticeForRegistrant(record, attendanceDate);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
       toast.error(msg || 'Failed to register attendance');
     } finally {
+      registrationInFlight.current = false;
       setSubmitting(false);
     }
   }
@@ -300,9 +316,9 @@ export default function Attendance() {
   const groupCounts = getAttendanceGroupCounts(records);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="attendance-page flex flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="attendance-page-header flex items-center justify-between flex-wrap gap-3">
           <div>
             <h1 className="text-2xl font-bold text-church-navy">Sunday Attendance</h1>
 
@@ -315,17 +331,20 @@ export default function Attendance() {
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <div className="attendance-head-actions flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <label className="sr-only" htmlFor="attendance-date">Attendance date</label>
             <input
+              id="attendance-date"
               type="date"
               value={date}
               onChange={e => {
+                if (!e.target.value) return;
                 setDate(e.target.value);
                 setScheduleNotice(null);
               }}
-              className="input-field w-full sm:w-auto attendance-input-bordered"
+              className="input-field w-full min-w-0 sm:w-auto attendance-input-bordered"
             />
-            <button type="button" className="btn-primary" onClick={() => setShowAddDialog(true)}>Register attendee</button>
+            <button type="button" className="btn-primary w-full sm:w-auto" onClick={() => setShowAddDialog(true)}>Register attendee</button>
           </div>
         </div>
 
@@ -374,18 +393,18 @@ export default function Attendance() {
         </div>
       </div>
 
-      {showAddDialog && <AppDialog title="Register attendee" onClose={closeAddDialog}>
-      <form noValidate onSubmit={handleSubmit} className="card attendance-bordered-card">
+      {showAddDialog && <AppDialog title="Register attendee" description={`Register an attendee for ${date}.`} onClose={closeAddDialog}>
+      <form noValidate onSubmit={handleSubmit} className="card attendance-bordered-card attendance-register-form">
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="sm:col-span-2">
-            <label className="text-sm font-medium text-gray-600 mb-1 block">
+            <label htmlFor="attendee-full-name" className="text-sm font-medium text-gray-600 mb-1 block">
               Full Name <span className="text-red-500">*</span>
             </label>
 
             <div className="relative">
               <input
-                list="known-attendee-names"
+                id="attendee-full-name"
                 value={fullName}
                 onChange={e => handleFullNameChange(e.target.value)}
                 onFocus={() => setNameFocused(true)}
@@ -394,24 +413,41 @@ export default function Attendance() {
                 }}
                 placeholder="Type or choose your name"
                 className="input-field attendance-input-bordered"
-                autoComplete="name"
+                autoComplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={nameFocused && attendeeSuggestions.length > 0}
+                aria-controls="known-attendee-suggestions"
+                aria-activedescendant={nameFocused && attendeeSuggestions[highlightedSuggestion] ? `known-attendee-option-${attendeeSuggestions[highlightedSuggestion].id}` : undefined}
+                onKeyDown={event => {
+                  if (!nameFocused || attendeeSuggestions.length === 0) return;
+                  if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    setHighlightedSuggestion(index => (index + 1) % attendeeSuggestions.length);
+                  } else if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    setHighlightedSuggestion(index => (index - 1 + attendeeSuggestions.length) % attendeeSuggestions.length);
+                  } else if (event.key === 'Enter' && attendeeSuggestions[highlightedSuggestion]) {
+                    event.preventDefault();
+                    applyKnownAttendee(attendeeSuggestions[highlightedSuggestion]);
+                  } else if (event.key === 'Escape') {
+                    setNameFocused(false);
+                  }
+                }}
               />
 
-              <datalist id="known-attendee-names">
-                {attendeeSuggestions.map(attendee => (
-                  <option key={attendee.id} value={attendee.full_name} />
-                ))}
-              </datalist>
-
               {nameFocused && attendeeSuggestions.length > 0 && (
-                <div className="absolute left-0 right-0 top-full mt-1 z-40 rounded-xl border border-slate-300 bg-white shadow-lg overflow-hidden max-h-72 overflow-y-auto">
-                  {attendeeSuggestions.map(attendee => (
+                <div id="known-attendee-suggestions" role="listbox" className="attendance-name-suggestions absolute left-0 right-0 top-full mt-1 z-40 rounded-xl border border-slate-300 bg-white shadow-lg overflow-hidden max-h-72 overflow-y-auto">
+                  {attendeeSuggestions.map((attendee, index) => (
                     <button
                       key={attendee.id}
+                      id={`known-attendee-option-${attendee.id}`}
                       type="button"
+                      role="option"
+                      aria-selected={index === highlightedSuggestion}
                       onMouseDown={e => e.preventDefault()}
                       onClick={() => applyKnownAttendee(attendee)}
-                      className="w-full text-left px-3 py-2 hover:bg-primary-light transition-colors border-b border-slate-200 last:border-b-0"
+                      className={`attendance-name-suggestion w-full text-left px-3 py-2 hover:bg-primary-light transition-colors border-b border-slate-200 last:border-b-0 ${index === highlightedSuggestion ? 'is-highlighted' : ''}`}
                     >
                       <p className="font-semibold text-church-navy text-sm">
                         {attendee.full_name}
@@ -433,11 +469,12 @@ export default function Attendance() {
           </div>
 
           <div>
-            <label className="text-sm font-medium text-gray-600 mb-1 block">
+            <label htmlFor="attendee-contact" className="text-sm font-medium text-gray-600 mb-1 block">
               Contact Number
             </label>
 
             <input
+              id="attendee-contact"
               value={contact}
               onChange={e => setContact(e.target.value)}
               placeholder="Optional"
@@ -447,11 +484,12 @@ export default function Attendance() {
           </div>
 
           <div>
-            <label className="text-sm font-medium text-gray-600 mb-1 block">
+            <label htmlFor="attendee-group" className="text-sm font-medium text-gray-600 mb-1 block">
               Age/Gender Group <span className="text-red-500">*</span>
             </label>
 
             <select
+              id="attendee-group"
               value={ministry}
               onChange={e => setMinistry(e.target.value)}
               className="input-field attendance-input-bordered"
@@ -466,11 +504,12 @@ export default function Attendance() {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="text-sm font-medium text-gray-600 mb-1 block">
+            <label htmlFor="attendee-notes" className="text-sm font-medium text-gray-600 mb-1 block">
               Notes
             </label>
 
             <input
+              id="attendee-notes"
               value={notes}
               onChange={e => setNotes(e.target.value)}
               placeholder="Optional"
@@ -538,7 +577,7 @@ export default function Attendance() {
         </div>
       )}
 
-      <div className="card attendance-bordered-card">
+      <div className="card attendance-bordered-card attendance-list-card">
         <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
           <div>
             <h2 className="font-semibold text-primary">
@@ -550,7 +589,9 @@ export default function Attendance() {
             </p>
           </div>
 
+          <label className="sr-only" htmlFor="attendance-search">Search attendees by name or group</label>
           <input
+            id="attendance-search"
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search name or group..."
@@ -560,13 +601,43 @@ export default function Attendance() {
 
         {loading ? (
           <LoadingSpinner />
+        ) : loadError ? (
+          <div className="attendance-load-error" role="alert">
+            <div>
+              <strong>Attendance could not be loaded</strong>
+              <p>Check the connection and try again. Records from another date are hidden.</p>
+            </div>
+            <button type="button" className="btn-secondary" onClick={() => setRefreshVersion(value => value + 1)}>Retry</button>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-10 text-gray-400">
             <p className="text-4xl mb-2">🙏</p>
             <p>No attendance recorded for this date yet.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            <div className="attendance-mobile-list sm:hidden">
+              {filtered.map((record, index) => (
+                <article key={record.id} className="attendance-mobile-record">
+                  <div className="min-w-0">
+                    <div className="flex items-start gap-2">
+                      <span className="attendance-mobile-record__number">{index + 1}</span>
+                      <div className="min-w-0">
+                        <h3 className="attendance-mobile-record__name">{record.full_name}</h3>
+                        <p className="attendance-mobile-record__meta">{record.ministry_group || 'No group'} · {formatTimePH(record.entered_at)}</p>
+                      </div>
+                    </div>
+                    {record.notes && <p className="attendance-mobile-record__notes">{record.notes}</p>}
+                  </div>
+                  <div className="attendance-mobile-record__actions">
+                    <button type="button" onClick={() => startEdit(record)} className="attendance-action-button attendance-action-button--edit">Edit</button>
+                    <button type="button" onClick={() => setDeleteTarget(record)} className="attendance-action-button attendance-action-button--delete">Delete</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <div className="attendance-desktop-table overflow-x-auto hidden sm:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-300">
@@ -628,7 +699,8 @@ export default function Attendance() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </div>
 
