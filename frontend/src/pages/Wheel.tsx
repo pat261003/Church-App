@@ -570,12 +570,13 @@ function SledRace({
   const fastOrder = race ? race.order.filter(racerIndex => race.paces[racerIndex] === 'fast') : [];
   const racerColumns = isCompactViewport ? 5 : Math.min(6, Math.max(5, Math.ceil(racerBaseOrder.length / 10)));
   const racerUnitHeight = isCompactViewport ? 112 : 140;
-  const middleRowPitch = isCompactViewport ? 8 : 12;
-  const middleColumnStagger = isCompactViewport ? 5 : 8;
+  const middleFirstTop = isCompactViewport ? 56 : 62;
+  const middleRowPitch = isCompactViewport ? 42 : 66;
+  const middleColumnStagger = isCompactViewport ? 4 : 6;
   const middleRows = Math.ceil(middleOrder.length / racerColumns);
   const specialLaneCount = isCompactViewport ? slowOrder.length + fastOrder.length : Math.max(slowOrder.length, fastOrder.length);
   const specialRowPitch = isCompactViewport ? 42 : 18;
-  const packedFieldHeight = Math.max(330, 45 + Math.max(0, middleRows - 1) * middleRowPitch + (racerColumns - 1) * middleColumnStagger + racerUnitHeight + 12);
+  const packedFieldHeight = Math.max(330, middleFirstTop + Math.max(0, middleRows - 1) * middleRowPitch + (racerColumns - 1) * middleColumnStagger + racerUnitHeight + 16);
   const compactSpecialHeight = race && specialLaneCount > 0
     ? 45 + (specialLaneCount - 1) * specialRowPitch + racerUnitHeight + 12
     : 0;
@@ -591,11 +592,11 @@ function SledRace({
   const specialtyRowPitch = isCompactViewport
     ? specialRowPitch
     : specialtyLanes > 1
-      ? (raceSceneHeight - 45 - racerUnitHeight - 12) / (specialtyLanes - 1)
+      ? (raceSceneHeight - 58 - racerUnitHeight - 16) / (specialtyLanes - 1)
       : 18;
   const specialtyFirstTop = !isCompactViewport && specialtyLanes <= 1
     ? Math.max(45, (raceSceneHeight - racerUnitHeight) / 2)
-    : 45;
+    : isCompactViewport ? 50 : 58;
   const nameTagWidth = isCompactViewport
     ? Math.min(160, Math.max(130, window.innerWidth * 0.42))
     : Math.min(250, Math.max(160, window.innerWidth * 0.19));
@@ -608,8 +609,8 @@ function SledRace({
     const row = Math.floor(displayIndex / racerColumns);
     racerPlacements.push({
       racerIndex,
-      top: 45 + row * middleRowPitch + column * middleColumnStagger,
-      startLeft: Math.min(minimumNameStartLeft + column * (isCompactViewport ? 1.2 : 2), Math.max(2, racerSafeFinishPercent - 1)),
+      top: middleFirstTop + row * middleRowPitch + column * middleColumnStagger,
+      startLeft: Math.min(minimumNameStartLeft + column * (isCompactViewport ? 4 : 6), Math.max(2, racerSafeFinishPercent - 1)),
       pace: 'middle',
       zIndex: 2,
     });
@@ -625,7 +626,7 @@ function SledRace({
     if (slowRacer !== undefined) {
       racerPlacements.push({
         racerIndex: slowRacer,
-        top: isCompactViewport ? 45 + mobileLaneIndex * specialRowPitch : top,
+        top: isCompactViewport ? 50 + mobileLaneIndex * specialRowPitch : top,
         startLeft: Math.min(minimumNameStartLeft + (isCompactViewport ? (mobileLaneIndex % 3) * 1.2 : 0), Math.max(2, racerSafeFinishPercent - 1)),
         pace: 'slow',
         zIndex: 8,
@@ -635,7 +636,7 @@ function SledRace({
     if (fastRacer !== undefined) {
       racerPlacements.push({
         racerIndex: fastRacer,
-        top: isCompactViewport ? 45 + (mobileLaneIndex + 1) * specialRowPitch : top,
+        top: isCompactViewport ? 50 + (mobileLaneIndex + 1) * specialRowPitch : top,
         startLeft: Math.min(minimumNameStartLeft + (isCompactViewport ? ((mobileLaneIndex + 1) % 3) * 1.2 : fastStartOffset), Math.max(2, racerSafeFinishPercent - 1)),
         pace: 'fast',
         zIndex: 8,
@@ -665,9 +666,6 @@ function SledRace({
       </div>
 
       <div className="sled-race-toolbar">
-        <p className="sled-race-countdown" aria-live="polite">
-          {race?.phase === 'racing' ? `Racing · ${remainingSeconds}s left` : race?.phase === 'finished' ? 'Race finished' : 'Ready at the starting line'}
-        </p>
         <div className="sled-race-toolbar__actions">
           <button type="button" className="btn-secondary" onClick={() => setIsRaceFullView(value => !value)}>
             {isRaceFullView ? 'Exit full screen' : 'View race full screen'}
@@ -677,8 +675,6 @@ function SledRace({
           </button>
         </div>
       </div>
-
-      {winner && <div className="sled-race-winner" role="status" aria-live="polite"><span className="sled-race-winner__flag" aria-hidden="true">🏁</span><span className="sled-race-winner__copy"><small>WINNER</small><strong>{winner}</strong></span><span className="sled-race-winner__trophy" aria-hidden="true">🏆</span></div>}
 
       {entries.length < 2 ? (
         <p className="sled-race-empty">Load attendees from the attendance tab or add at least two names in Entries to start.</p>
@@ -703,9 +699,14 @@ function SledRace({
           <span className="sled-race-hill sled-race-hill--front" aria-hidden="true" />
           <span className="sled-race-tree sled-race-tree--one" aria-hidden="true"><svg viewBox="0 0 36 52"><path d="M18 2 5 21h7L3 34h11l-5 9h18l-5-9h11l-9-13h7L18 2Z" fill="#23814d" stroke="#145b38" strokeWidth="2"/><path d="M15 43h6v7h-6z" fill="#79502f"/></svg></span>
           <span className="sled-race-tree sled-race-tree--two" aria-hidden="true"><svg viewBox="0 0 36 52"><path d="M18 2 5 21h7L3 34h11l-5 9h18l-5-9h11l-9-13h7L18 2Z" fill="#23814d" stroke="#145b38" strokeWidth="2"/><path d="M15 43h6v7h-6z" fill="#79502f"/></svg></span>
-          <div className="sled-race-scene__heading">
-            <span>{race?.phase === 'racing' ? 'The race is on' : race?.phase === 'finished' ? 'Race complete' : 'Racers at the starting line'}</span>
-            <small>{(race?.racers || entries).length} sleds</small>
+          <div className="sled-race-scene__hud">
+            <div className="sled-race-scene__heading">
+              <span>{race?.phase === 'racing' ? 'The race is on' : race?.phase === 'finished' ? 'Race complete' : 'Racers at the starting line'}</span>
+              <small>{(race?.racers || entries).length} sleds</small>
+            </div>
+            <p className="sled-race-scene__countdown" aria-live="polite">
+              {race?.phase === 'racing' ? `${remainingSeconds}s left` : race?.phase === 'finished' ? 'Race finished' : `${durationSeconds}s race`}
+            </p>
           </div>
           <div className="sled-race-finish" role="img" aria-label="Finish line"><span>FINISH</span></div>
           <div className="sled-race-runners">
@@ -759,6 +760,16 @@ function SledRace({
               );
             })}
           </div>
+          {winner && (
+            <div className="sled-race-winner-overlay">
+              <div className="sled-race-winner" role="dialog" aria-modal="true" aria-label={`Race winner: ${winner}`}>
+                <button type="button" className="sled-race-winner__close" onClick={() => setWinner('')} aria-label="Close winner popup">×</button>
+                <span className="sled-race-winner__flag" aria-hidden="true">🏁</span>
+                <span className="sled-race-winner__copy"><small>THE WINNER IS</small><strong>{winner}</strong></span>
+                <span className="sled-race-winner__trophy" aria-hidden="true">🏆</span>
+              </div>
+            </div>
+          )}
           <span className="sled-race-reindeer" aria-hidden="true">
             <svg viewBox="0 0 100 70">
               <path d="M18 39c8-9 23-11 38-7l15 8-3 12H36L20 47Z" fill="#8a4b23" />

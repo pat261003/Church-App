@@ -368,7 +368,7 @@ html[data-theme='dark'] .chord-color-choice--rose { background: #f9a8d4 !importa
 .sled-race-countdown { margin: 0; color: rgb(var(--color-primary)); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .sled-race-toolbar .btn-primary { min-height: 44px; white-space: nowrap; }
 .sled-race-empty { margin: 0; padding: 14px; border: 1px dashed rgb(var(--color-church-border-2)); border-radius: 12px; background: rgb(var(--color-primary-light)); color: rgb(var(--color-muted)); font-size: 13px; line-height: 1.45; }
-.sled-race-scene { --race-finish-x: 88%; --race-finish-overrun: 24px; --race-sled-width: 140px; position: relative; isolation: isolate; min-width: 0; min-height: 330px; overflow: hidden; padding: 42px 10px 12px; border: 1px solid #9dc7e5; border-radius: 16px; background: linear-gradient(180deg, #a9dcf8 0%, #d0ecfb 34%, #edf7fb 35%, #fff 65%, #f7fbff 100%); }
+.sled-race-scene { --race-finish-x: 88%; --race-finish-overrun: 24px; --race-sled-width: 140px; position: relative; isolation: isolate; min-width: 0; min-height: 330px; overflow: hidden; padding: 68px 10px 12px; border: 1px solid #9dc7e5; border-radius: 16px; background: linear-gradient(180deg, #a9dcf8 0%, #d0ecfb 34%, #edf7fb 35%, #fff 65%, #f7fbff 100%); }
 .sled-race-scene::before, .sled-race-scene::after { position: absolute; z-index: 0; right: -2%; left: -2%; content: ''; pointer-events: none; }
 .sled-race-scene::before { top: 18%; height: 43%; background: #c4e6c4; clip-path: polygon(0 54%, 12% 35%, 24% 58%, 40% 10%, 55% 53%, 70% 24%, 86% 52%, 100% 32%, 100% 100%, 0 100%); }
 .sled-race-scene::after { top: 29%; height: 49%; background: linear-gradient(180deg, #fff 0%, #edf6fc 100%); clip-path: polygon(0 32%, 14% 60%, 27% 30%, 42% 65%, 58% 28%, 73% 62%, 88% 32%, 100% 51%, 100% 100%, 0 100%); }
@@ -384,9 +384,11 @@ html[data-theme='dark'] .chord-color-choice--rose { background: #f9a8d4 !importa
 .sled-race-tree svg { display: block; width: 100%; height: 100%; }
 .sled-race-tree--one { left: 50%; transform: scale(.82); }
 .sled-race-tree--two { right: 1%; top: 24%; transform: scale(.62); }
-.sled-race-scene__heading { position: absolute; z-index: 6; top: 9px; left: 10px; display: flex; align-items: center; gap: 8px; color: #18304f; font-size: 11px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
+.sled-race-scene__hud { position: absolute; z-index: 10; top: 9px; left: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; pointer-events: none; }
+.sled-race-scene__heading { position: static; display: flex; align-items: center; gap: 8px; color: #18304f; font-size: 11px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
 .sled-race-scene__heading small { padding: 3px 7px; border: 1px solid rgb(28 56 86 / .16); border-radius: 999px; background: rgb(255 255 255 / .76); color: #425675; font-size: 9px; letter-spacing: .02em; }
-.sled-race-runners { position: absolute; z-index: 4; inset: 0; pointer-events: none; }
+.sled-race-scene__countdown { margin: 0; padding: 2px 7px; border: 1px solid rgb(24 48 79 / .14); border-radius: 7px; background: rgb(255 255 255 / .86); color: #18304f; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sled-race-runners { position: absolute; z-index: 6; inset: 0; pointer-events: none; }
 .sled-race-finish { position: absolute; z-index: 5; top: 42px; right: auto; left: var(--race-finish-x); bottom: 10px; width: 15px; border: 1px solid #26344b; background: conic-gradient(#25334a 25%, #fff 0 50%, #25334a 0 75%, #fff 0) 0 0 / 10px 10px; box-shadow: 0 0 0 3px rgb(255 255 255 / .66); }
 .sled-race-finish span { position: absolute; top: -20px; left: 50%; padding: 3px 6px; border-radius: 4px; background: #172640; color: #fff; font-size: 8px; font-weight: 900; letter-spacing: .08em; transform: translateX(-50%); }
 .sled-racer-runner { position: absolute; z-index: 2; display: flex; width: max-content; height: auto; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
@@ -409,23 +411,21 @@ html[data-theme='dark'] .chord-color-choice--rose { background: #f9a8d4 !importa
 .sled-racer-runner.pace-middle.is-racing .sled-racer__art { animation-duration: 360ms; }
 .sled-racer-runner.pace-slow.is-racing .sled-racer__art { animation-duration: 520ms; }
 .sled-race-name-tag { position: relative; z-index: 2; display: block; width: max-content; min-width: clamp(160px, 19vw, 250px); max-width: clamp(160px, 19vw, 250px); min-height: 30px; margin-bottom: -14px; overflow: visible; overflow-wrap: anywhere; padding: 4px 10px; border: 2px solid #161616; border-radius: 12px; background: #fff; box-shadow: 1px 2px 0 rgb(13 23 39 / .2); color: #101318; font-size: clamp(15px, 1.25vw, 18px); font-weight: 850; line-height: 20px; text-align: center; text-overflow: clip; white-space: normal; transform: translateX(calc(var(--race-sled-width) - 100%)); }
+.sled-racer-runner.is-finished.is-finish-runner .sled-race-name-tag { transform: translateX(calc(-100% - 32px)); }
 .sled-racer__art { display: block; flex: 0 0 140px; width: 140px; height: 105px; filter: drop-shadow(0 3px 2px rgb(25 37 55 / .24)); }
 .sled-race-card.is-full-view { position: fixed !important; z-index: 12000; inset: 0; display: block; width: 100vw; height: 100dvh; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: #c8e9fb; }
 .sled-race-card.is-full-view .sled-race-heading, .sled-race-card.is-full-view .sled-race-empty { display: none; }
-.sled-race-card.is-full-view > .sled-race-winner { position: absolute; z-index: 30; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: min(380px, calc(100vw - 24px)); padding: 8px 12px; gap: 8px; pointer-events: none; }
-.sled-race-card.is-full-view > .sled-race-winner .sled-race-winner__flag, .sled-race-card.is-full-view > .sled-race-winner .sled-race-winner__trophy { font-size: 18px; }
-.sled-race-card.is-full-view > .sled-race-winner .sled-race-winner__copy small { font-size: 8px; }
-.sled-race-card.is-full-view > .sled-race-winner .sled-race-winner__copy strong { font-size: clamp(15px, 3vw, 20px); }
 .sled-race-card.is-full-view .sled-race-toolbar { position: absolute; z-index: 20; top: max(10px, env(safe-area-inset-top)); right: 10px; left: 10px; justify-content: flex-end; padding: 0; border: 0; background: transparent; pointer-events: none; }
-.sled-race-card.is-full-view .sled-race-countdown { display: none; }
 .sled-race-card.is-full-view .sled-race-toolbar__actions { display: flex; pointer-events: auto; }
 .sled-race-card.is-full-view .sled-race-toolbar__actions button { min-height: 42px; padding-inline: 12px; }
 .sled-race-card.is-full-view .sled-race-toolbar__actions .btn-secondary { border-color: #314562; background: rgb(255 255 255 / .92); color: #172640; }
-.sled-race-card.is-full-view .sled-race-scene { width: 100%; height: 100dvh !important; min-height: 100dvh; padding: 42px 8px 10px; border: 0; border-radius: 0; }
-.sled-race-card.is-full-view .sled-race-scene__heading { display: none; }
+.sled-race-card.is-full-view .sled-race-scene { width: 100%; height: 100dvh !important; min-height: 100dvh; padding: 68px 8px 10px; border: 0; border-radius: 0; }
 .sled-race-reindeer { position: absolute; z-index: 2; right: 2%; bottom: 11px; width: clamp(70px, 12vw, 150px); height: clamp(50px, 10vw, 90px); filter: drop-shadow(0 3px 1px rgb(33 48 66 / .2)); }
 .sled-race-reindeer svg { display: block; width: 100%; height: 100%; }
 .sled-race-winner { display: flex; min-width: 0; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px; border: 1px solid #d9b956; border-radius: 14px; background: linear-gradient(135deg, #fff8dc, #fff0b1); color: #3e3550; box-shadow: 0 8px 22px rgb(122 88 9 / .12); animation: sled-winner-pop 360ms ease-out both; }
+.sled-race-winner-overlay { position: absolute; z-index: 30; inset: 0; display: grid; place-items: center; padding: 18px; background: rgb(15 32 52 / .24); backdrop-filter: blur(2px); }
+.sled-race-winner { position: relative; width: min(560px, 100%); min-height: 130px; padding: 24px 44px; }
+.sled-race-winner__close { position: absolute; top: 8px; right: 8px; display: grid; width: 36px; height: 36px; min-height: 36px; place-items: center; border: 1px solid rgb(78 67 34 / .22); border-radius: 50%; background: rgb(255 255 255 / .7); color: #42381d; font-size: 22px; line-height: 1; }
 .sled-race-winner__flag, .sled-race-winner__trophy { flex: 0 0 auto; font-size: 23px; }
 .sled-race-winner__copy { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .sled-race-winner__copy small { color: #7a641f; font-size: 9px; font-weight: 900; letter-spacing: .16em; }
@@ -589,10 +589,10 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 .print-song-notes, .print-song-link, .print-no-lyrics { margin: 5px 0; color: #53617a; font-size: 12px; overflow-wrap: anywhere; }
 .print-song-section { margin: 0; break-inside: avoid; }
 .print-song-section h4 { display: inline-block; margin: 0 0 5px; padding: 3px 6px; border-radius: 3px; background: #edf1f7; color: #263a63; font-size: 11px; font-weight: 700; letter-spacing: .025em; text-transform: uppercase; }
-.print-song-lines { color: #172033; font: var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace; overflow-wrap: anywhere; }
+.print-song-lines { color: #172033; font: 600 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace; overflow-wrap: anywhere; }
 .print-chord-lyric-pair { position: relative; min-height: 1.2em; white-space: pre-wrap; }
 .print-chord-row { position: relative; height: 1.18em; color: var(--print-chord-color, #164a9c); font-weight: 700; }
-.print-chord-row span { position: absolute; bottom: 0; font-family: Arial, Helvetica, sans-serif; font-weight: 500; white-space: nowrap; color: var(--print-chord-color, #164a9c); background: #fff; outline: 1px solid var(--print-chord-outline, #b8c7df); border-radius: 2px; }
+.print-chord-row span { position: absolute; bottom: 0; font-family: Arial, Helvetica, sans-serif; font-weight: 700; white-space: nowrap; color: var(--print-chord-color, #164a9c); background: #fff; outline: 1px solid var(--print-chord-outline, #b8c7df); border-radius: 2px; }
 .print-chord-lyric-pair.is-chord-only { min-height: 0; margin: .18em 0; }
 .print-chord-row--standalone { position: static; display: flex; height: auto; flex-wrap: wrap; align-items: center; gap: .25em .85em; padding: .12em 0; }
 .print-chord-row--standalone span { position: static; display: inline-block; flex: 0 0 auto; }
@@ -894,7 +894,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
   }
   .print-song-lines {
     color: #172033;
-    font: var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace;
+    font: 600 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace;
     overflow-wrap: anywhere;
   }
   .print-chord-lyric-pair {
@@ -911,7 +911,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     position: absolute;
     bottom: 0;
     font-family: Arial, Helvetica, sans-serif;
-    font-weight: 500;
+    font-weight: 700;
     white-space: nowrap;
     color: var(--print-chord-color, #164a9c);
     background: #fff;
@@ -1058,16 +1058,16 @@ textarea { min-height: 160px; field-sizing: content; max-height: 60vh; overflow-
   .sled-race-toolbar__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sled-race-toolbar__actions button { min-width: 0; min-height: 44px; padding-inline: 8px; }
   .sled-race-toolbar .btn-primary { width: 100%; }
-  .sled-race-scene { padding: 38px 6px 8px; border-radius: 12px; }
+  .sled-race-scene { padding: 68px 6px 8px; border-radius: 12px; }
   .wheel-attendance-import__actions { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 639px) {
-  .sled-race-scene { --race-finish-x: 78%; --race-finish-overrun: 20px; --race-sled-width: 90px; padding: 38px 6px 8px; }
+  .sled-race-scene { --race-finish-x: 78%; --race-finish-overrun: 20px; --race-sled-width: 90px; padding: 68px 6px 8px; }
   .sled-race-name-tag { min-width: clamp(130px, 42vw, 160px); max-width: clamp(130px, 42vw, 160px); min-height: 28px; margin-bottom: -12px; padding: 3px 8px; font-size: 13px; line-height: 17px; }
   .sled-racer-runner.is-racing::before { top: 49px; left: -20px; width: 24px; }
   .sled-racer__art { flex-basis: 90px; width: 90px; height: 68px; }
   .sled-race-card.is-full-view .sled-race-toolbar { top: max(8px, env(safe-area-inset-top)); right: 8px; left: 8px; }
-  .sled-race-card.is-full-view .sled-race-scene { padding-top: 46px; }
+  .sled-race-card.is-full-view .sled-race-scene { padding-top: 68px; }
 }
 @media (max-width: 479px) {
   .song-action-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
