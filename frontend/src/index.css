@@ -544,6 +544,56 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
   margin-top: 0.2rem;
 }
 
+/* Lineup print view: readable on screen, with print-specific paging below. */
+.print-lineup-root { box-sizing: border-box; width: 100%; max-width: 1100px; margin: 24px auto; padding: 24px; background: #fff; color: #172033; }
+.print-lineup-cover__header { display: flex; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid #142453; }
+.print-lineup-cover__header img { flex: 0 0 72px; width: 72px; height: 72px; object-fit: contain; }
+.print-lineup-cover__identity { min-width: 0; }
+.print-lineup-cover__identity p, .print-lineup-cover__identity h1, .print-lineup-cover__identity h2 { margin: 0; }
+.print-lineup-cover__eyebrow { color: #53617a; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.print-lineup-cover__identity h1 { color: #142453; font-size: 28px; line-height: 1.15; }
+.print-lineup-cover__identity h2 { color: #172033; font-size: 18px; line-height: 1.3; }
+.print-lineup-cover__identity p:not(.print-lineup-cover__eyebrow) { display: inline-block; margin: 5px 16px 0 0; font-size: 14px; }
+.print-lineup-cover__notes { margin: 14px 0 0; padding: 10px 12px; border-left: 3px solid #8ca0c6; background: #f2f5fa; white-space: pre-wrap; }
+.print-lineup-cover__summary-heading { margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #c6cfdd; color: #142453; font-size: 20px; }
+.print-lineup-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px 18px; }
+.print-lineup-summary-section { min-width: 0; }
+.print-lineup-summary-section h3, .print-lineup-category > h3 { margin: 0 0 6px; padding: 6px 8px; border-radius: 5px; background: #edf1f7; color: #142453; font-size: 13px; text-transform: uppercase; }
+.print-lineup-summary-section ol { margin: 0; padding-left: 24px; }
+.print-lineup-summary-section li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid #e6eaf0; }
+.print-lineup-summary-song { min-width: 0; font-weight: 600; }
+.print-lineup-summary-key { flex: 0 0 auto; color: #40516d; white-space: nowrap; }
+.print-lineup-lyrics { margin-top: 28px; }
+.print-lineup-lyrics__title { margin: 0 0 14px; padding-bottom: 7px; border-bottom: 2px solid #142453; color: #142453; font-size: 24px; }
+.print-lineup-lyrics__columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.print-song { min-width: 0; margin: 0 0 22px; padding-bottom: 12px; border-bottom: 1px solid #d8dee8; }
+.print-song-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.print-song-heading__title { min-width: 0; }
+.print-song-heading h3, .print-song-heading p { margin: 0; }
+.print-song-heading h3 { color: #172033; font-size: 17px; line-height: 1.25; }
+.print-song-heading p, .print-song-heading__key small { display: block; color: #53617a; font-size: 12px; }
+.print-song-heading__key { flex: 0 0 auto; text-align: right; white-space: nowrap; }
+.print-song-heading__key strong { color: #142453; }
+.print-song-notes, .print-song-link, .print-no-lyrics { margin: 5px 0; color: #53617a; font-size: 12px; overflow-wrap: anywhere; }
+.print-song-section { margin: 10px 0 14px; }
+.print-song-section h4 { display: inline-block; margin: 0 0 5px; padding: 3px 6px; border-radius: 3px; background: #edf1f7; color: #263a63; font-size: 11px; letter-spacing: .025em; text-transform: uppercase; }
+.print-song-lines { color: #172033; font: 13px/1.35 "Courier New", monospace; overflow-wrap: anywhere; }
+.print-chord-lyric-pair { position: relative; min-height: 1.35em; white-space: pre-wrap; }
+.print-chord-row { position: relative; height: 1.05em; color: #164a9c; font-weight: 700; }
+.print-chord-row span { position: absolute; bottom: 0; white-space: nowrap; color: #164a9c; background: #fff; outline: 1px solid #b8c7df; border-radius: 2px; }
+.print-lyric-row { min-height: 1.25em; white-space: pre-wrap; }
+.print-lyric-spacer { height: .55em; }
+.print-lineup-actions { display: flex; justify-content: center; gap: 12px; margin-top: 24px; }
+@media (max-width: 680px) {
+  .print-lineup-root { margin: 0 auto; padding: 16px; }
+  .print-lineup-cover__header { align-items: flex-start; gap: 12px; }
+  .print-lineup-cover__header img { flex-basis: 56px; width: 56px; height: 56px; }
+  .print-lineup-cover__identity h1 { font-size: 22px; }
+  .print-lineup-cover__identity h2 { font-size: 16px; }
+  .print-lineup-summary-grid, .print-lineup-lyrics__columns { grid-template-columns: minmax(0, 1fr); }
+  .print-lineup-actions { flex-direction: column; }
+}
+
 /* Print styles */
 @media print {
   .no-print {
@@ -569,6 +619,232 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     size: A4 portrait;
     margin: 12mm;
   }
+
+  @page fgft-lineup {
+    size: A4 portrait;
+    margin: 0.3in;
+  }
+
+  .print-lineup-root {
+    page: fgft-lineup;
+    width: 100%;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #172033 !important;
+    background: #fff !important;
+    font: 9pt/1.28 Arial, sans-serif;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-lineup-cover {
+    break-after: page;
+    page-break-after: always;
+    min-height: 10in;
+  }
+
+  .print-lineup-cover__header {
+    display: flex;
+    align-items: center;
+    gap: 0.22in;
+    padding-bottom: 0.16in;
+    border-bottom: 2px solid #142453;
+  }
+
+  .print-lineup-cover__header img {
+    flex: 0 0 0.82in;
+    width: 0.82in;
+    height: 0.82in;
+    object-fit: contain;
+  }
+
+  .print-lineup-cover__identity { min-width: 0; }
+  .print-lineup-cover__identity p,
+  .print-lineup-cover__identity h1,
+  .print-lineup-cover__identity h2 { margin: 0; }
+  .print-lineup-cover__eyebrow {
+    color: #51617c;
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .print-lineup-cover__identity h1 {
+    margin: 0.015in 0;
+    color: #142453;
+    font-size: 19pt;
+    line-height: 1.12;
+  }
+  .print-lineup-cover__identity h2 {
+    color: #172033;
+    font-size: 12pt;
+    line-height: 1.2;
+  }
+  .print-lineup-cover__identity p:not(.print-lineup-cover__eyebrow) {
+    display: inline-block;
+    margin: 0.055in 0.16in 0 0;
+    font-size: 9pt;
+  }
+  .print-lineup-cover__notes {
+    margin: 0.12in 0 0;
+    padding: 0.08in 0.1in;
+    border-left: 3px solid #8ca0c6;
+    background: #f2f5fa;
+    white-space: pre-wrap;
+  }
+
+  .print-lineup-cover__summary-heading {
+    margin: 0.2in 0 0.08in;
+    padding-bottom: 0.045in;
+    border-bottom: 1px solid #c6cfdd;
+    color: #142453;
+    font-size: 12pt;
+  }
+  .print-lineup-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0.12in 0.2in;
+  }
+  .print-lineup-summary-section {
+    min-width: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .print-lineup-summary-section h3 {
+    margin: 0 0 0.035in;
+    padding: 0.035in 0.055in;
+    background: #edf1f7;
+    color: #142453;
+    font-size: 8pt;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+  .print-lineup-summary-section ol {
+    margin: 0;
+    padding-left: 0.21in;
+  }
+  .print-lineup-summary-section li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.08in;
+    margin: 0;
+    padding: 0.025in 0;
+    border-bottom: 0.5px solid #e6eaf0;
+    font-size: 8.2pt;
+    line-height: 1.22;
+    break-inside: avoid;
+  }
+  .print-lineup-summary-song { min-width: 0; font-weight: 600; }
+  .print-lineup-summary-key { flex: 0 0 auto; color: #40516d; white-space: nowrap; }
+  .print-lineup-summary-empty { margin: 0; color: #63718a; font-size: 8pt; }
+
+  .print-lineup-lyrics { page: fgft-lineup; }
+  .print-lineup-lyrics__title {
+    column-span: all;
+    margin: 0 0 0.11in;
+    padding-bottom: 0.055in;
+    border-bottom: 2px solid #142453;
+    color: #142453;
+    font-size: 15pt;
+    line-height: 1.2;
+  }
+  .print-lineup-lyrics__columns {
+    column-count: 2;
+    column-gap: 0.28in;
+    column-rule: 0.5px solid #d9dee7;
+    column-fill: balance;
+  }
+  .print-lineup-category { break-inside: auto; }
+  .print-lineup-category > h3 {
+    break-after: avoid-column;
+    page-break-after: avoid;
+    margin: 0.08in 0 0.06in;
+    padding: 0.045in 0.06in;
+    background: #edf1f7;
+    color: #142453;
+    font-size: 9pt;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+  .print-song {
+    min-width: 0;
+    margin: 0 0 0.13in;
+    break-inside: auto;
+    border-bottom: 1px solid #d8dee8;
+    padding-bottom: 0.07in;
+  }
+  .print-song-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.08in;
+    break-after: avoid-column;
+    page-break-after: avoid;
+    margin-bottom: 0.035in;
+  }
+  .print-song-heading__title { min-width: 0; }
+  .print-song-heading h3,
+  .print-song-heading p { margin: 0; }
+  .print-song-heading h3 {
+    color: #172033;
+    font-size: 10pt;
+    line-height: 1.2;
+  }
+  .print-song-heading p,
+  .print-song-heading__key small { display: block; color: #53617a; font-size: 7.5pt; }
+  .print-song-heading__key { flex: 0 0 auto; text-align: right; white-space: nowrap; }
+  .print-song-heading__key strong { color: #142453; font-size: 8.5pt; }
+  .print-song-notes,
+  .print-song-link,
+  .print-no-lyrics { margin: 0.035in 0; color: #53617a; font-size: 7.5pt; overflow-wrap: anywhere; }
+  .print-song-section {
+    margin: 0.055in 0 0.075in;
+    break-inside: avoid-column;
+    page-break-inside: avoid;
+  }
+  .print-song-section h4 {
+    display: inline-block;
+    break-after: avoid-column;
+    page-break-after: avoid;
+    margin: 0 0 0.025in;
+    padding: 0.018in 0.045in;
+    border-radius: 2px;
+    background: #edf1f7;
+    color: #263a63;
+    font: 700 7pt/1.15 Arial, sans-serif;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+  }
+  .print-song-lines {
+    color: #172033;
+    font: 7.7pt/1.18 "Courier New", monospace;
+    overflow-wrap: anywhere;
+  }
+  .print-chord-lyric-pair {
+    position: relative;
+    min-height: 0.12in;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    white-space: pre-wrap;
+    orphans: 2;
+    widows: 2;
+  }
+  .print-chord-row { position: relative; height: 0.105in; color: #164a9c; font-weight: 700; }
+  .print-chord-row span {
+    position: absolute;
+    bottom: 0;
+    white-space: nowrap;
+    color: #164a9c;
+    background: #fff;
+    outline: 0.35px solid #b8c7df;
+    outline-offset: 0.2px;
+    border-radius: 1px;
+  }
+  .print-lyric-row { min-height: 0.11in; white-space: pre-wrap; }
+  .print-lyric-spacer { height: 0.055in; }
 }
 /* Shared application geometry and interaction states. */
 html { scroll-padding-top: 6rem; }

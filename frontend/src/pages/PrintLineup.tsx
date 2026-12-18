@@ -120,19 +120,96 @@ function transposeSongContent(content: string, fromKey: string, toKey: string) {
     .join('\n');
 }
 
-function renderLine(line: string) {
-  const parts = line.split(/(\[[^\]]+\])/g);
+type PrintChordAnchor = { chord: string; column: number };
 
-  return parts.map((part, index) => {
-    if (part.startsWith('[') && part.endsWith(']')) {
-      return (
-        <span key={index} className="font-bold text-gray-900">
-          {part.slice(1, -1)}
-        </span>
-      );
+function parseBracketChords(line: string) {
+  const chords: PrintChordAnchor[] = [];
+  let lyric = '';
+  let sourcePosition = 0;
+  const pattern = /\[([^\]]+)\]/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(line)) !== null) {
+    lyric += line.slice(sourcePosition, match.index);
+    chords.push({ chord: match[1].trim(), column: lyric.length });
+    sourcePosition = pattern.lastIndex;
+  }
+
+  lyric += line.slice(sourcePosition);
+  return { lyric, chords };
+}
+
+function parseChordLine(line: string) {
+  const chords: PrintChordAnchor[] = [];
+  const pattern = /\S+/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(line)) !== null) {
+    const chord = match[0].replace(/[|,]/g, '').trim();
+    if (chord && isChordToken(chord)) chords.push({ chord, column: match.index });
+  }
+
+  return chords;
+}
+
+function renderChordLyrics(content: string) {
+  const lines = content.split('\n');
+  const rows: Array<{ key: number; lyric: string; chords: PrintChordAnchor[]; spacer?: boolean }> = [];
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+
+    if (!line.trim()) {
+      rows.push({ key: index, lyric: '', chords: [], spacer: true });
+      continue;
     }
 
-    return <span key={index}>{part}</span>;
+    if (looksLikeChordLine(line)) {
+      const nextLine = lines[index + 1];
+      const chordLine = parseChordLine(line);
+
+      if (nextLine?.trim() && !looksLikeChordLine(nextLine)) {
+        const lyricLine = parseBracketChords(nextLine);
+        rows.push({
+          key: index,
+          lyric: lyricLine.lyric,
+          chords: [...chordLine, ...lyricLine.chords],
+        });
+        index += 1;
+      } else {
+        rows.push({ key: index, lyric: '', chords: chordLine });
+      }
+      continue;
+    }
+
+    const row = parseBracketChords(line);
+    rows.push({ key: index, lyric: row.lyric, chords: row.chords });
+  }
+
+  return rows.map(row => {
+    if (row.spacer) return <div key={row.key} className="print-lyric-spacer" aria-hidden="true" />;
+
+    let nextOpenColumn = 0;
+    const chordAnchors = row.chords.map(anchor => {
+      const column = Math.max(anchor.column, nextOpenColumn);
+      nextOpenColumn = column + anchor.chord.length + 1;
+      return { ...anchor, column };
+    });
+
+    return (
+      <div key={row.key} className="print-chord-lyric-pair">
+        {chordAnchors.length > 0 && (
+          <div className="print-chord-row" aria-label={`Chords: ${chordAnchors.map(anchor => anchor.chord).join(', ')}`}>
+            {chordAnchors.map((anchor, chordIndex) => (
+              <span key={`${anchor.chord}-${chordIndex}`} style={{ left: `${anchor.column * 0.6}em` }}>
+                {anchor.chord}
+              </span>
+            ))}
+          </div>
+        )}
+        {row.lyric ? <div className="print-lyric-row">{row.lyric}</div> : null}
+      </div>
+    );
   });
 }
 
@@ -161,39 +238,29 @@ function PrintSongLyrics({
   const sections = fullSong?.sections || [];
 
   return (
-    <div className="mt-6 pt-5 border-t border-gray-300 break-inside-auto">
-      <div className="mb-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h3 className="text-xl font-bold text-gray-900">{title}</h3>
-            {artist && <p className="text-sm text-gray-500">{artist}</p>}
-          </div>
-
-          <div className="text-right shrink-0">
-            <p className="text-sm font-bold text-gray-900">Leader Key: {leaderKey || '—'}</p>
-            {originalKey && leaderKey && originalKey !== leaderKey && (
-              <p className="text-xs text-gray-500">Original: {originalKey}</p>
-            )}
-          </div>
+    <article className="print-song">
+      <header className="print-song-heading">
+        <div className="print-song-heading__title">
+          <h3>{title}</h3>
+          {artist && <p>{artist}</p>}
         </div>
 
-        {lineupSong.song_link && (
-          <p className="text-xs text-gray-500 mt-1 break-all">
-            Link: {lineupSong.song_link}
-          </p>
-        )}
+        <div className="print-song-heading__key">
+          <strong>Key: {leaderKey || '—'}</strong>
+          {originalKey && leaderKey && originalKey !== leaderKey && (
+            <small>Original: {originalKey}</small>
+          )}
+        </div>
+      </header>
 
-        {lineupSong.notes && (
-          <p className="text-xs text-gray-500 mt-1">
-            Notes: {lineupSong.notes}
-          </p>
-        )}
-      </div>
+      {lineupSong.notes && <p className="print-song-notes">Notes: {lineupSong.notes}</p>}
+
+      {lineupSong.song_link && (
+        <p className="print-song-link">Song reference: {lineupSong.song_link}</p>
+      )}
 
       {sections.length === 0 ? (
-        <p className="text-sm text-gray-400 italic">
-          Lyrics not found for this song.
-        </p>
+        <p className="print-no-lyrics">Lyrics not found for this song.</p>
       ) : (
         sections.map((section: SongSection) => {
           const transposedContent = originalKey && leaderKey
@@ -201,21 +268,16 @@ function PrintSongLyrics({
             : section.content;
 
           return (
-            <div key={section.id || section.section_type} className="mb-5 break-inside-avoid">
-              <div className="inline-block bg-gray-800 text-white text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wider mb-1">
-                {section.section_type}
+            <section key={section.id || section.section_type} className="print-song-section">
+              <h4>{section.section_type}</h4>
+              <div className="print-song-lines">
+                {renderChordLyrics(transposedContent)}
               </div>
-
-              <div className="font-mono text-sm leading-relaxed whitespace-pre-wrap pl-1">
-                {transposedContent.split('\n').map((line, index) => (
-                  <div key={index}>{renderLine(line)}</div>
-                ))}
-              </div>
-            </div>
+            </section>
           );
         })
       )}
-    </div>
+    </article>
   );
 }
 
@@ -291,74 +353,69 @@ export default function PrintLineup() {
   }
 
   return (
-    <div className="p-6 max-w-4xl mx-auto bg-white text-gray-900">
-      <div className="text-center border-b-2 border-gray-300 pb-4 mb-5">
-        <h1 className="text-2xl font-bold">FGFT Song Lineup</h1>
-        <p className="text-sm font-semibold">{lineup.title}</p>
-        <p className="text-sm">
-          {formatDatePH(lineup.service_date)} · Song Leader: {lineup.song_leader}
-        </p>
-        {lineup.notes && (
-          <p className="text-sm text-gray-600 mt-1">{lineup.notes}</p>
-        )}
-      </div>
-
-      <div className="mb-6">
-        <h2 className="text-lg font-bold text-gray-900 mb-2">Lineup Summary</h2>
-
-        {lineup.sections.map(section => (
-          <div key={section.id || section.section_name} className="mb-3 break-inside-avoid">
-            <h3 className="text-sm font-bold uppercase tracking-wide text-gray-700 border-b border-gray-300 pb-1 mb-1">
-              {section.section_name}
-            </h3>
-
-            <ol className="list-decimal list-inside text-sm">
-              {section.songs.map(song => {
-                const fullSong = songsById[song.song_id];
-                const leaderKey = getLeaderKey(song, fullSong);
-
-                return (
-                  <li key={song.id || song.song_id} className="mb-1">
-                    <span className="font-semibold">
-                      {fullSong?.title || song.title || 'Untitled Song'}
-                    </span>
-                    <span className="text-gray-500"> — Key: {leaderKey || '—'}</span>
-                  </li>
-                );
-              })}
-            </ol>
+    <main className="print-lineup-root">
+      <section className="print-lineup-cover">
+        <header className="print-lineup-cover__header">
+          <img src="/logo.jpg" alt="Full Gospel Faith Temple logo" />
+          <div className="print-lineup-cover__identity">
+            <p className="print-lineup-cover__eyebrow">Full Gospel Faith Temple Inc.</p>
+            <h1>FGFT Song Lineup</h1>
+            <h2>{lineup.title || 'Sunday Worship Service'}</h2>
+            <p>{formatDatePH(lineup.service_date)}</p>
+            <p>Song Leader: {lineup.song_leader || '—'}</p>
           </div>
-        ))}
-      </div>
+        </header>
 
-      <div>
-        <h2 className="text-lg font-bold text-gray-900 border-b-2 border-gray-300 pb-2 mb-4">
-          Lyrics and Chords
-        </h2>
+        {lineup.notes && <p className="print-lineup-cover__notes">{lineup.notes}</p>}
 
-        {lineup.sections.map(section => (
-          <div key={section.id || section.section_name} className="mb-8">
-            <div className="bg-gray-100 border border-gray-300 rounded px-3 py-2 mb-3">
-              <h2 className="font-bold text-gray-900">{section.section_name}</h2>
-            </div>
+        <h2 className="print-lineup-cover__summary-heading">Song Summary</h2>
+        <div className="print-lineup-summary-grid">
+          {lineup.sections.map(section => (
+            <section key={section.id || section.section_name} className="print-lineup-summary-section">
+              <h3>{section.section_name}</h3>
+              {section.songs.length === 0 ? (
+                <p className="print-lineup-summary-empty">No songs listed</p>
+              ) : (
+                <ol>
+                  {section.songs.map(song => {
+                    const fullSong = songsById[song.song_id];
+                    const leaderKey = getLeaderKey(song, fullSong);
 
-            {section.songs.map(song => (
-              <PrintSongLyrics
-                key={song.id || song.song_id}
-                lineupSong={song}
-                fullSong={songsById[song.song_id]}
-              />
-            ))}
-          </div>
-        ))}
-      </div>
+                    return (
+                      <li key={song.id || song.song_id || song.title}>
+                        <span className="print-lineup-summary-song">
+                          {fullSong?.title || song.title || 'Untitled Song'}
+                        </span>
+                        <span className="print-lineup-summary-key">Key {leaderKey || '—'}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </section>
+          ))}
+        </div>
+      </section>
 
-      <div className="mt-8 pt-4 border-t border-gray-300 text-xs text-gray-400 flex justify-between">
-        <span>Full Gospel Faith Temple Inc.</span>
-        <span>{lineup.title}</span>
-      </div>
+      <section className="print-lineup-lyrics">
+        <h2 className="print-lineup-lyrics__title">Songs and Chords</h2>
+        <div className="print-lineup-lyrics__columns">
+          {lineup.sections.map(section => (
+            <section key={section.id || section.section_name} className="print-lineup-category">
+              <h3>{section.section_name}</h3>
+              {section.songs.map(song => (
+                <PrintSongLyrics
+                  key={song.id || song.song_id}
+                  lineupSong={song}
+                  fullSong={songsById[song.song_id]}
+                />
+              ))}
+            </section>
+          ))}
+        </div>
+      </section>
 
-      <div className="no-print mt-6 flex gap-3 justify-center flex-col sm:flex-row">
+      <div className="no-print print-lineup-actions">
         <button onClick={() => window.print()} className="btn-primary">
           Print / Save as PDF
         </button>
@@ -367,6 +424,6 @@ export default function PrintLineup() {
           Back
         </button>
       </div>
-    </div>
+    </main>
   );
 }
