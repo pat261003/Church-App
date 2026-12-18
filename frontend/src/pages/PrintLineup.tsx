@@ -15,6 +15,12 @@ import type { ChordColor } from '../utils/useChordColor';
 
 const SHARP_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const PRINT_PAGE_WIDTH_PX = (210 / 25.4) * 96;
+const PRINT_PAGE_HEIGHT_PX = (297 / 25.4) * 96;
+const PRINT_LAYOUT_HEIGHT_PX = (279.4 / 25.4) * 96;
+const PRINT_PAGE_PADDING_PX = 0.3 * 96;
+const PRINT_COLUMN_COUNT = 2;
+const PRINT_COLUMN_GAP_PX = 0.28 * 96;
 const PRINT_CHORD_COLORS = [
   { id: 'original', value: '#31549c', outline: '#b8c7df' },
   { id: 'sky', value: '#0369a1', outline: '#a9d4eb' },
@@ -473,17 +479,14 @@ export default function PrintLineup() {
   const [loading, setLoading] = useState(true);
   const [lyricsSize, setLyricsSize] = useState(10);
   const [chordColorId, setChordColorId] = useState<ChordColor>('original');
-  const [columnCount, setColumnCount] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 680px)').matches ? 1 : 2);
   const [pageLayouts, setPageLayouts] = useState<PrintPageLayout[]>([]);
   const [rootWidth, setRootWidth] = useState(0);
   const rootRef = useRef<HTMLElement>(null);
   const measureColumnRef = useRef<HTMLDivElement>(null);
-  const previewPageWidth = rootWidth || Math.min(typeof window === 'undefined' ? 794 : window.innerWidth, 793.7);
-  const previewPadding = Math.min(29, Math.max(14, previewPageWidth * 0.036));
-  const previewColumnGap = columnCount > 1 ? 0.28 * 96 : 0;
-  const previewColumnWidth = (previewPageWidth - previewPadding * 2 - 2 - previewColumnGap) / columnCount;
+  const previewColumnWidth = (PRINT_PAGE_WIDTH_PX - PRINT_PAGE_PADDING_PX * 2 - PRINT_COLUMN_GAP_PX) / PRINT_COLUMN_COUNT;
   const chordCharacterWidth = lyricsSize * (96 / 72) * 0.6;
   const maxChordLineChars = Math.max(12, Math.floor(previewColumnWidth / chordCharacterWidth) - 1);
+  const previewScale = Math.min(1, (rootWidth || PRINT_PAGE_WIDTH_PX) / PRINT_PAGE_WIDTH_PX);
   const flowBlocks = useMemo(
     () => lineup ? buildPrintFlowBlocks(lineup, songsById, maxChordLineChars) : [],
     [lineup, songsById, maxChordLineChars]
@@ -534,12 +537,6 @@ export default function PrintLineup() {
     loadLineupAndSongs();
   }, [id]);
 
-  useEffect(() => {
-    const updateColumns = () => setColumnCount(window.matchMedia('(max-width: 680px)').matches ? 1 : 2);
-    window.addEventListener('resize', updateColumns);
-    return () => window.removeEventListener('resize', updateColumns);
-  }, []);
-
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -565,19 +562,14 @@ export default function PrintLineup() {
       return;
     }
 
-    const pageWidth = rootWidth || root.getBoundingClientRect().width;
-    const padding = Math.min(29, Math.max(14, pageWidth * 0.036));
-    const border = 2;
-    const columnGap = columnCount > 1 ? 0.28 * 96 : 0;
-    const contentWidth = pageWidth - padding * 2 - border - columnGap;
-    measureColumn.style.width = `${contentWidth / columnCount}px`;
+    const contentWidth = PRINT_PAGE_WIDTH_PX - PRINT_PAGE_PADDING_PX * 2 - PRINT_COLUMN_GAP_PX;
+    measureColumn.style.width = `${contentWidth / PRINT_COLUMN_COUNT}px`;
 
     const measuredBlocks = Array.from(measureColumn.querySelectorAll<HTMLElement>('[data-flow-index]'));
     const heights = flowBlocks.map((_, index) => measuredBlocks[index]?.getBoundingClientRect().height || 0);
-    const pageHeight = pageWidth * 1.414;
-    const printableHeight = pageHeight - padding * 2 - border;
-    setPageLayouts(paginatePrintBlocks(flowBlocks, heights, columnCount, printableHeight - 44, printableHeight));
-  }, [flowBlocks, lyricsSize, columnCount, rootWidth]);
+    const printableHeight = PRINT_LAYOUT_HEIGHT_PX - PRINT_PAGE_PADDING_PX * 2;
+    setPageLayouts(paginatePrintBlocks(flowBlocks, heights, PRINT_COLUMN_COUNT, printableHeight - 44, printableHeight));
+  }, [flowBlocks, lyricsSize]);
 
   if (loading) {
     return (
@@ -604,7 +596,7 @@ export default function PrintLineup() {
   );
 
   return (
-    <main ref={rootRef} className="print-lineup-root" style={{ ...previewStyle, '--print-column-count': columnCount } as CSSProperties}>
+    <main ref={rootRef} className="print-lineup-root" style={{ ...previewStyle, '--print-column-count': PRINT_COLUMN_COUNT, '--print-preview-scale': previewScale, '--print-preview-sheet-height': `${PRINT_PAGE_HEIGHT_PX * previewScale}px` } as CSSProperties}>
       <LyricsScrollDock
         mode="print"
         size={lyricsSize}
@@ -612,7 +604,8 @@ export default function PrintLineup() {
         chordColor={chordColorId}
         setChordColor={setChordColorId}
       />
-      <section className="print-lineup-cover">
+      <div className="print-page-viewport print-page-viewport--cover">
+      <section className="print-lineup-cover print-page-sheet">
         <header className="print-lineup-cover__header">
           <img src="/logo.jpg" alt="Full Gospel Faith Temple logo" />
           <div className="print-lineup-cover__identity">
@@ -654,13 +647,15 @@ export default function PrintLineup() {
           ))}
         </div>
       </section>
+      </div>
 
       <section className="print-lineup-lyrics">
         {pageLayouts.map((page, pageIndex) => (
-          <section
+          <div
             key={`lyrics-page-${pageIndex}`}
-            className={`print-lyrics-page${pageIndex < pageLayouts.length - 1 ? ' has-following-page' : ''}`}
+            className={`print-page-viewport${pageIndex < pageLayouts.length - 1 ? ' has-following-page' : ''}`}
           >
+          <section className="print-lyrics-page print-page-sheet">
             {pageIndex === 0 && <h2 className="print-lineup-lyrics__title">Songs and Chords</h2>}
             <div className={`print-page-columns${page.columns.length < 2 || page.columns[1].length === 0 ? ' has-one-column' : ''}`}>
               {page.columns.map((column, columnIndex) => column.length > 0 ? (
@@ -671,6 +666,7 @@ export default function PrintLineup() {
             </div>
             <div className="no-print print-preview-page-caption">Page {pageIndex + 2}</div>
           </section>
+          </div>
         ))}
       </section>
 

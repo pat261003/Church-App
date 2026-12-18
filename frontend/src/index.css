@@ -546,7 +546,8 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 
 /* Lineup print preview mirrors an A4 page and adapts to narrower screens. */
 .print-lineup-root { position: relative; box-sizing: border-box; container-type: inline-size; width: min(100%, 210mm); max-width: 210mm; margin: clamp(12px, 2.5vw, 24px) auto; padding: 0; color: #172033; }
-.print-lineup-cover, .print-lyrics-page { box-sizing: border-box; width: 100%; min-height: 141.4cqw; margin: 0 0 clamp(16px, 2.5vw, 24px); padding: clamp(14px, 3.6cqw, 7.62mm); border: 1px solid #d6deeb; border-radius: 10px; background: #fff; box-shadow: 0 10px 24px #0b195714; }
+.print-page-viewport { position: relative; width: 100%; height: var(--print-preview-sheet-height, 1122px); margin: 0 0 clamp(16px, 2.5vw, 24px); }
+.print-page-sheet { position: absolute; top: 0; left: 0; box-sizing: border-box; container-type: inline-size; width: 210mm; height: 297mm; min-height: 297mm; margin: 0; padding: 7.62mm; transform: scale(var(--print-preview-scale, 1)); transform-origin: top left; border: 1px solid #d6deeb; border-radius: 10px; background: #fff; box-shadow: 0 10px 24px #0b195714; }
 .print-lineup-cover__header { display: grid; grid-template-columns: 90px minmax(0, 1fr) 90px; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 2px solid #142453; }
 .print-lineup-cover__header img { grid-column: 1; width: 90px; height: 90px; object-fit: contain; }
 .print-lineup-cover__identity { grid-column: 2; min-width: 0; text-align: center; }
@@ -566,7 +567,6 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 .print-lineup-summary-key { flex: 0 0 auto; color: #40516d; white-space: nowrap; }
 .print-lineup-lyrics__title { margin: 0 0 14px; padding-bottom: 7px; border-bottom: 2px solid #142453; color: #142453; font-size: clamp(19px, 2.5cqw, 21px); }
 .print-lineup-lyrics { margin: 0; }
-.print-lyrics-page.has-following-page { break-after: page; }
 .print-page-columns { display: grid; grid-template-columns: repeat(var(--print-column-count, 2), minmax(0, 1fr)); align-items: start; gap: 7.1mm; }
 .print-page-columns.has-one-column { grid-template-columns: minmax(0, 1fr); }
 .print-page-column { display: flex; min-width: 0; flex-direction: column; gap: .07in; }
@@ -594,17 +594,12 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 .print-chord-row--standalone span { position: static; display: inline-block; flex: 0 0 auto; }
 .print-lyric-row { min-height: 1.2em; white-space: pre-wrap; }
 .print-lyric-spacer { height: .55em; }
-.print-page-measure { position: absolute; z-index: -1; top: 0; left: -10000px; width: 1px; height: auto; overflow: visible; visibility: hidden; }
+.print-page-measure { position: absolute; z-index: -1; top: 0; left: -10000px; width: 210mm; height: auto; overflow: visible; visibility: hidden; container-type: inline-size; }
 .print-page-measure__column { width: 354px; }
 .print-preview-page-caption { margin-top: 10px; color: #63718a; font-size: 11px; text-align: right; }
 .print-lineup-actions { display: flex; justify-content: center; gap: 12px; margin-top: 24px; }
 @media (max-width: 680px) {
   .print-lineup-root { margin: 0 auto 16px; }
-  .print-lineup-cover__header { grid-template-columns: 58px minmax(0, 1fr) 58px; align-items: start; gap: 8px; }
-  .print-lineup-cover__header img { width: 58px; height: 58px; }
-  .print-lineup-cover__identity h1 { font-size: 20px; }
-  .print-lineup-cover__identity h2 { font-size: 16px; }
-  .print-page-columns { grid-template-columns: minmax(0, 1fr); }
   .print-lineup-actions { flex-direction: column; }
 }
 
@@ -680,11 +675,6 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
   .print-preview-page-caption,
   .print-page-measure { display: none !important; }
 
-  .print-lineup-cover {
-    break-after: page;
-  }
-
-  .print-lineup-cover,
   .print-lineup-lyrics {
     width: 100%;
     min-height: 0;
@@ -696,14 +686,32 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     box-shadow: none;
   }
 
-  .print-lineup-cover,
-  .print-lyrics-page {
+  .print-page-viewport {
+    width: 210mm;
+    height: 279.4mm;
+    margin: 0 !important;
+    break-inside: avoid;
+  }
+
+  .print-page-viewport--cover,
+  .print-page-viewport.has-following-page {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .print-page-sheet {
+    position: static;
     box-sizing: border-box;
     width: 210mm;
-    height: 297mm;
-    min-height: 297mm;
+    height: 279.4mm;
+    min-height: 279.4mm;
     margin: 0 !important;
     padding: 0.3in;
+    transform: none !important;
+    border: 0;
+    border-radius: 0;
+    background: #fff !important;
+    box-shadow: none;
   }
 
   .print-lineup-cover__header {
@@ -809,15 +817,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
   .print-lineup-summary-empty { margin: 0; color: #63718a; font-size: 8pt; }
 
   .print-lineup-lyrics { margin: 0; }
-  .print-lyrics-page {
-    page: fgft-lineup;
-    border: 0;
-    border-radius: 0;
-    background: #fff !important;
-    box-shadow: none;
-    break-inside: avoid;
-  }
-  .print-lyrics-page.has-following-page { break-after: page; }
+  .print-page-sheet { page: fgft-lineup; }
   .print-lineup-lyrics__title {
     margin: 0 0 0.11in;
     padding-bottom: 0.055in;
