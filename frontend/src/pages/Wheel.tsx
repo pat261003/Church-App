@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import toast from 'react-hot-toast';
 import { fetchAttendance } from '../api/attendance';
 
@@ -381,10 +381,17 @@ function SledRace({
   const [race, setRace] = useState<RaceState | null>(null);
   const [winner, setWinner] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [isCompactViewport, setIsCompactViewport] = useState(() => window.innerWidth < 640);
   const onWinnerRef = useRef(onWinner);
   onWinnerRef.current = onWinner;
   const onRaceRunningChangeRef = useRef(onRaceRunningChange);
   onRaceRunningChangeRef.current = onRaceRunningChange;
+
+  useEffect(() => {
+    const handleResize = () => setIsCompactViewport(window.innerWidth < 640);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   useEffect(() => () => onRaceRunningChangeRef.current(false), []);
 
@@ -426,6 +433,13 @@ function SledRace({
     });
   }
 
+  const raceEntries = race?.racers || entries;
+  const racerColumns = isCompactViewport ? 2 : 3;
+  const racerRowPitch = isCompactViewport ? 17 : 25;
+  const racerRowCount = Math.ceil(raceEntries.length / racerColumns);
+  const raceSceneHeight = Math.max(360, 76 + racerRowCount * racerRowPitch);
+  const raceFinishPosition = isCompactViewport ? '78%' : '62%';
+
   return (
     <div className="sled-race-card min-w-0 w-full flex flex-col gap-4">
       <div className="sled-race-heading">
@@ -461,7 +475,16 @@ function SledRace({
       {entries.length < 2 ? (
         <p className="sled-race-empty">Load attendees from the attendance tab or add at least two names in Entries to start.</p>
       ) : (
-        <div className="sled-race-scene" role="group" aria-label="Race field">
+        <div
+          className="sled-race-scene"
+          role="group"
+          aria-label="Race field"
+          style={{
+            height: `${raceSceneHeight}px`,
+            '--race-finish-x': raceFinishPosition,
+            '--race-sled-width': isCompactViewport ? '40px' : '68px',
+          } as CSSProperties}
+        >
           <span className="sled-race-sun" aria-hidden="true" />
           <span className="sled-race-cloud sled-race-cloud--one" aria-hidden="true" />
           <span className="sled-race-cloud sled-race-cloud--two" aria-hidden="true" />
@@ -475,27 +498,64 @@ function SledRace({
             <small>{(race?.racers || entries).length} sleds</small>
           </div>
           <div className="sled-race-finish" role="img" aria-label="Finish line"><span>FINISH</span></div>
-          <div className="sled-race-contestants">
-            {(race?.racers || entries).map((entry, index) => {
+          <div className="sled-race-runners" aria-hidden="true">
+            {raceEntries.map((_, index) => {
+              const column = index % racerColumns;
+              const row = Math.floor(index / racerColumns);
+              const startColumnSpacing = isCompactViewport ? 34 : 17;
+              const isWinner = Boolean(winner && race?.winnerIndex === index);
+
+              return (
+                <span
+                  key={`runner-${index}`}
+                  className={`sled-racer-runner${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}${isWinner ? ' is-winner' : ''}`}
+                  style={{
+                    left: `${2 + column * startColumnSpacing}%`,
+                    top: `${44 + row * racerRowPitch}px`,
+                    ...(race ? {
+                      animationDuration: `${race.durations[index]}ms`,
+                      animationPlayState: race.phase === 'finished' ? 'paused' as const : 'running' as const,
+                    } : {}),
+                  }}
+                >
+                  <SledIllustration />
+                </span>
+              );
+            })}
+          </div>
+          <div
+            className="sled-race-contestants"
+            style={{
+              width: isCompactViewport ? '70%' : '51%',
+              gridTemplateColumns: `repeat(${racerColumns}, minmax(0, 1fr))`,
+              gridAutoRows: `${racerRowPitch}px`,
+            }}
+          >
+            {raceEntries.map((entry, index) => {
               const isWinner = Boolean(winner && race?.winnerIndex === index);
 
               return (
                 <div className={`sled-race-contestant${isWinner ? ' is-winner' : ''}`} key={`${entry}-${index}`}>
                   <span className="sled-race-name-tag" title={entry}>
                     {entry}
-                    {isWinner && <strong>🏆</strong>}
-                  </span>
-                  <span
-                    className={`sled-racer-runner${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}`}
-                    style={race ? { animationDuration: `${race.durations[index]}ms`, animationPlayState: race.phase === 'finished' ? 'paused' : 'running' } : undefined}
-                    aria-hidden="true"
-                  >
-                    <SledIllustration />
+                    {isWinner && <strong>★</strong>}
                   </span>
                 </div>
               );
             })}
           </div>
+          <span className="sled-race-reindeer" aria-hidden="true">
+            <svg viewBox="0 0 100 70">
+              <path d="M18 39c8-9 23-11 38-7l15 8-3 12H36L20 47Z" fill="#8a4b23" />
+              <path d="m62 35 8-15 11 2 5 12-8 8Z" fill="#9b5b2c" />
+              <circle cx="82" cy="26" r="8" fill="#9b5b2c" />
+              <circle cx="86" cy="27" r="1.5" fill="#182238" />
+              <circle cx="90" cy="31" r="2.5" fill="#c82435" />
+              <path d="m77 18-3-10m3 5-7-5m9 4 5-7m-3 7 8-3" fill="none" stroke="#70401f" strokeWidth="3" strokeLinecap="round" />
+              <path d="m32 48-3 15m15-12 2 12m19-12 5 12m-16-13-1 13" stroke="#70401f" strokeWidth="4" strokeLinecap="round" />
+              <path d="M18 42h51" stroke="#d6aa39" strokeWidth="3" />
+            </svg>
+          </span>
           <span className="sled-race-snowbank" aria-hidden="true" />
         </div>
       )}
