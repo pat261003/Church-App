@@ -387,10 +387,16 @@ html[data-theme='dark'] .chord-color-choice--rose { background: #f9a8d4 !importa
 .sled-race-finish span { position: absolute; top: -20px; left: 50%; padding: 3px 6px; border-radius: 4px; background: #172640; color: #fff; font-size: 8px; font-weight: 900; letter-spacing: .08em; transform: translateX(-50%); }
 .sled-racer-runner { position: absolute; z-index: 2; display: flex; width: max-content; height: auto; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
 .sled-racer-runner.is-racing { animation-name: sled-race-run; animation-timing-function: cubic-bezier(.12, .7, .12, 1); animation-fill-mode: forwards; }
+.sled-racer-runner.is-racing.race-stunt-comeback { animation-name: sled-race-comeback; animation-timing-function: linear; }
+.sled-racer-runner.is-racing.race-stunt-slip { animation-name: sled-race-slip; animation-timing-function: linear; }
 .sled-racer-runner.is-winner { z-index: 8; }
 .sled-racer-runner.is-racing .sled-racer__art { animation: sled-bob 360ms ease-in-out infinite alternate; }
-.sled-racer-runner.is-finished .sled-racer__art, .sled-racer-runner.is-finished::before { animation-play-state: paused; }
+.sled-racer-runner.is-finished .sled-racer__art, .sled-racer-runner.is-finished::before, .sled-racer-runner.is-finished::after { animation-play-state: paused; }
 .sled-racer-runner.is-racing::before { position: absolute; z-index: -1; top: 65px; left: -27px; width: 30px; height: 3px; content: ''; border-radius: 3px; background: #9cbad2; box-shadow: -10px 10px 0 -0.3px #b4c9dc; animation: sled-speed-streak 220ms steps(2, end) infinite; }
+.sled-racer-runner.race-stunt-comeback.is-racing::after, .sled-racer-runner.race-stunt-slip.is-racing::after, .sled-racer-runner.race-stunt-slowpoke.is-racing::after { position: absolute; z-index: 10; top: -22px; left: var(--race-sled-width); padding: 2px 6px; border: 1px solid rgb(20 32 52 / .25); border-radius: 8px; background: rgb(255 255 255 / .94); color: #18304f; font-size: 11px; font-weight: 950; letter-spacing: .04em; white-space: nowrap; }
+.sled-racer-runner.race-stunt-comeback.is-racing::after { content: 'COMEBACK!'; animation: sled-comeback-callout var(--race-duration) linear both; }
+.sled-racer-runner.race-stunt-slip.is-racing::after { content: 'SLIP!'; border-color: #c36a30; color: #9b431c; animation: sled-slip-callout var(--race-duration) linear both; }
+.sled-racer-runner.race-stunt-slowpoke.is-racing::after { content: 'Zzz…'; border-color: #71839a; color: #51657f; font-size: 15px; animation: sled-sleepy-float 1.4s ease-in-out infinite alternate; }
 .sled-racer-runner.pace-fast.is-racing::before { width: 48px; height: 4px; opacity: .95; animation-duration: 130ms; }
 .sled-racer-runner.pace-middle.is-racing::before { width: 30px; opacity: .62; animation-duration: 230ms; }
 .sled-racer-runner.pace-slow.is-racing::before { width: 15px; opacity: .34; animation-duration: 400ms; }
@@ -420,7 +426,22 @@ html[data-theme='dark'] .chord-color-choice--rose { background: #f9a8d4 !importa
 .sled-race-winner__copy small { color: #7a641f; font-size: 9px; font-weight: 900; letter-spacing: .16em; }
 .sled-race-winner__copy strong { max-width: 100%; color: #10204e; font-size: clamp(18px, 4vw, 25px); line-height: 1.12; overflow-wrap: anywhere; }
 @keyframes sled-race-run { to { left: var(--race-runner-end); } }
+@keyframes sled-race-comeback {
+  0% { left: var(--race-runner-start); transform: translateY(0) scale(.94); animation-timing-function: linear; }
+  72% { left: var(--race-comeback-hold); transform: translateY(3px) scale(.94); animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
+  88% { left: var(--race-comeback-sprint); transform: translateY(-13px) scale(1.08); animation-timing-function: cubic-bezier(.08, .82, .16, 1); }
+  100% { left: var(--race-runner-end); transform: translateY(0) scale(1.06); }
+}
+@keyframes sled-race-slip {
+  0% { left: var(--race-runner-start); transform: translateY(0) rotate(0); }
+  48% { left: var(--race-comeback-hold); transform: translateY(0) rotate(0); }
+  60% { left: var(--race-comeback-sprint); transform: translateY(14px) rotate(9deg); }
+  70%, 100% { left: var(--race-runner-end); transform: translateY(38px) rotate(20deg); }
+}
 @keyframes sled-bob { to { transform: translateY(-3px) rotate(-1.5deg); } }
+@keyframes sled-comeback-callout { 0%, 74% { opacity: 0; transform: scale(.7) translateY(5px); } 82%, 100% { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes sled-slip-callout { 0%, 46% { opacity: 0; transform: scale(.7) translateY(5px); } 58%, 100% { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes sled-sleepy-float { to { transform: translateY(-7px) rotate(-5deg); } }
 @keyframes sled-snow-fall { to { background-position: 3px 44px, 22px 71px; } }
 @keyframes sled-speed-streak { 50% { opacity: .18; transform: translateX(-4px); } }
 @keyframes sled-winner-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }

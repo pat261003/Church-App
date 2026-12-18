@@ -356,12 +356,14 @@ function SledIllustration() {
 }
 
 type RacerPace = 'slow' | 'middle' | 'fast';
+type RacerStunt = 'normal' | 'slowpoke' | 'comeback' | 'slip';
 
 type RaceState = {
   id: number;
   racers: string[];
   winnerIndex: number;
   paces: RacerPace[];
+  stunts: RacerStunt[];
   finishProgress: number[];
   durations: number[];
   durationMs: number;
@@ -449,7 +451,7 @@ function SledRace({
 
   useEffect(() => {
     if (!race || race.phase !== 'racing') return;
-    const winningDuration = Math.min(...race.durations);
+    const winningDuration = race.durations[race.winnerIndex];
     const fallbackWinnerIndex = race.winnerIndex;
     const finishAt = Date.now() + winningDuration;
     const countdownInterval = window.setInterval(() => {
@@ -480,27 +482,71 @@ function SledRace({
     const fastCount = Math.max(1, Math.ceil(entries.length * 0.2));
     const middleCount = Math.max(1, Math.ceil(entries.length * 0.35));
     const paces: RacerPace[] = entries.map(() => 'slow');
+    const stunts: RacerStunt[] = entries.map(() => 'normal');
     shuffledRacers.slice(0, fastCount).forEach(index => { paces[index] = 'fast'; });
     shuffledRacers.slice(fastCount, fastCount + middleCount).forEach(index => { paces[index] = 'middle'; });
-    const durations = paces.map(pace => {
+    const fastRacers = shuffledRacers
+      .slice(0, fastCount)
+    let winnerIndex = fastRacers[0];
+    const longRace = durationSeconds >= 15 && entries.length >= 2;
+
+    const longRaceEntrants = [...shuffledRacers];
+    const comebackWins = longRace && Math.random() < 0.34;
+    if (comebackWins) {
+      winnerIndex = longRaceEntrants[Math.floor(Math.random() * longRaceEntrants.length)];
+      stunts[winnerIndex] = 'comeback';
+      paces[winnerIndex] = 'fast';
+    }
+
+    const slipCanHappen = longRace && entries.length >= 4 && Math.random() < 0.58;
+    let slipIndex = -1;
+    if (slipCanHappen) {
+      const slipCandidates = shuffledRacers.filter(index => index !== winnerIndex);
+      slipIndex = slipCandidates[Math.floor(Math.random() * slipCandidates.length)];
+      stunts[slipIndex] = 'slip';
+      paces[slipIndex] = 'fast';
+    }
+
+    if (longRace) {
+      const verySlowCount = Math.min(
+        shuffledRacers.filter(index => index !== winnerIndex && index !== slipIndex).length,
+        Math.max(1, Math.floor(entries.length * 0.12)),
+      );
+      const slowpokeCandidates = shuffledRacers.filter(index => index !== winnerIndex && index !== slipIndex);
+      slowpokeCandidates.slice(0, verySlowCount).forEach(index => {
+        stunts[index] = 'slowpoke';
+        paces[index] = 'slow';
+      });
+    }
+
+    const durations = paces.map((pace, index) => {
+      if (stunts[index] === 'comeback') return durationMs * (1.02 + Math.random() * 0.1);
+      if (stunts[index] === 'slip') return durationMs * (0.72 + Math.random() * 0.14);
+      if (stunts[index] === 'slowpoke') return durationMs * (3.0 + Math.random() * 2.0);
       if (pace === 'fast') return durationMs * (0.94 + Math.random() * 0.42);
       if (pace === 'middle') return durationMs * (1.55 + Math.random() * 0.5);
       return durationMs * (2.4 + Math.random() * 1.0);
     });
-    const finishProgress = paces.map(pace => {
+    if (!comebackWins) {
+      winnerIndex = fastRacers
+        .filter(index => stunts[index] !== 'slip' && stunts[index] !== 'slowpoke')
+        .reduce((fastest, index) => durations[index] < durations[fastest] ? index : fastest, fastRacers[0]);
+    }
+    const finishProgress = paces.map((pace, index) => {
+      if (stunts[index] === 'comeback') return 1;
+      if (stunts[index] === 'slip') return 0.84 + Math.random() * 0.12;
+      if (stunts[index] === 'slowpoke') return 0.08 + Math.random() * 0.1;
       if (pace === 'fast') return 0.87 + Math.random() * 0.1;
       if (pace === 'middle') return 0.52 + Math.random() * 0.25;
       return 0.24 + Math.random() * 0.27;
     });
-    const winnerIndex = shuffledRacers
-      .slice(0, fastCount)
-      .reduce((fastest, index) => durations[index] < durations[fastest] ? index : fastest);
-    setRemainingSeconds(Math.ceil(Math.min(...durations) / 1000));
+    setRemainingSeconds(Math.ceil(durations[winnerIndex] / 1000));
     setRace({
       id: raceId,
       racers: [...entries],
       winnerIndex,
       paces,
+      stunts,
       finishProgress,
       durationMs,
       phase: 'racing',
@@ -595,24 +641,32 @@ function SledRace({
               const startLeft = Math.min(preferredStartLeft, Math.max(2, racerSafeFinishPercent - 8));
               const targetLeft = startLeft + (racerSafeFinishPercent - startLeft) * (race?.finishProgress[index] ?? 0.92);
               const pace = race?.paces[index] || 'slow';
+              const stunt = race?.stunts[index] || 'normal';
+              const comebackHoldLeft = startLeft + (racerSafeFinishPercent - startLeft) * 0.12;
+              const comebackSprintLeft = startLeft + (racerSafeFinishPercent - startLeft) * 0.84;
 
               return (
                 <div
                   key={`runner-${race?.id ?? 'ready'}-${index}`}
-                  className={`sled-racer-runner pace-${pace}${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}${isWinner ? ' is-winner' : ''}`}
-                  aria-label={`${entry}${isWinner ? ', race winner' : ''}`}
+                  className={`sled-racer-runner pace-${pace} race-stunt-${stunt}${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}${isWinner ? ' is-winner' : ''}`}
+                  aria-label={`${entry}${stunt !== 'normal' ? `, ${stunt} racer` : ''}${isWinner ? ', race winner' : ''}`}
                   onAnimationEnd={event => {
-                    if (event.target !== event.currentTarget || event.animationName !== 'sled-race-run' || !race || race.phase !== 'racing' || race.winnerIndex !== index) return;
+                    const isFinishAnimation = event.animationName === 'sled-race-run' || event.animationName === 'sled-race-comeback';
+                    if (event.target !== event.currentTarget || !isFinishAnimation || !race || race.phase !== 'racing' || race.winnerIndex !== index) return;
                     finishRaceRef.current(race, index);
                   }}
                   style={{
                     left: `${startLeft}%`,
+                    '--race-runner-start': `${startLeft}%`,
+                    '--race-comeback-hold': `${comebackHoldLeft}%`,
+                    '--race-comeback-sprint': `${comebackSprintLeft}%`,
                     '--race-runner-end': race?.winnerIndex === index
                       ? 'calc(var(--race-finish-x) + var(--race-finish-overrun))'
                       : `${targetLeft}%`,
                     top: `${45 + row * racerRowPitch + column * racerColumnStagger}px`,
                     ...(race ? {
                       animationDuration: `${race.durations[index]}ms`,
+                      '--race-duration': `${race.durations[index]}ms`,
                       animationPlayState: race.phase === 'finished' ? 'paused' as const : 'running' as const,
                     } : {}),
                   } as CSSProperties}
