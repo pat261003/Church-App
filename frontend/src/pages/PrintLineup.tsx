@@ -17,7 +17,6 @@ const SHARP_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 
 const FLAT_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const PRINT_PAGE_WIDTH_PX = (210 / 25.4) * 96;
 const PRINT_PAGE_HEIGHT_PX = (297 / 25.4) * 96;
-const PRINT_LAYOUT_HEIGHT_PX = (279.4 / 25.4) * 96;
 const PRINT_PAGE_PADDING_PX = 0.3 * 96;
 const PRINT_COLUMN_COUNT = 2;
 const PRINT_COLUMN_GAP_PX = 0.28 * 96;
@@ -569,7 +568,7 @@ export default function PrintLineup() {
 
     const measuredBlocks = Array.from(measureColumn.querySelectorAll<HTMLElement>('[data-flow-index]'));
     const heights = flowBlocks.map((_, index) => measuredBlocks[index]?.getBoundingClientRect().height || 0);
-    const printableHeight = PRINT_LAYOUT_HEIGHT_PX - PRINT_PAGE_PADDING_PX * 2;
+    const printableHeight = PRINT_PAGE_HEIGHT_PX - PRINT_PAGE_PADDING_PX * 2;
     setPageLayouts(paginatePrintBlocks(flowBlocks, heights, PRINT_COLUMN_COUNT, printableHeight - 44, printableHeight));
   }, [flowBlocks, lyricsSize]);
 
