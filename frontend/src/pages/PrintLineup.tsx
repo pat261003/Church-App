@@ -160,7 +160,56 @@ function parseChordLine(line: string) {
   return chords;
 }
 
-function renderChordLyrics(content: string) {
+function fitChordAnchors(anchors: PrintChordAnchor[], maxChars: number): PrintChordAnchor[][] {
+  if (anchors.length === 0) return [];
+
+  const availableChars = Math.max(12, maxChars);
+  const labelChars = anchors.reduce((total, anchor) => total + anchor.chord.length, 0);
+
+  if (labelChars > availableChars) {
+    const rows: PrintChordAnchor[][] = [];
+    let current: PrintChordAnchor[] = [];
+    let currentWidth = 0;
+
+    anchors.forEach(anchor => {
+      const gap = current.length > 0 ? 2 : 0;
+      if (current.length > 0 && currentWidth + gap + anchor.chord.length > availableChars) {
+        rows.push(current);
+        current = [];
+        currentWidth = 0;
+      }
+      const nextGap = current.length > 0 ? 2 : 0;
+      const column = currentWidth + nextGap;
+      current.push({ ...anchor, column });
+      currentWidth = column + anchor.chord.length;
+    });
+
+    if (current.length > 0) rows.push(current);
+    return rows;
+  }
+
+  const rawGaps = anchors.map((anchor, index) => {
+    if (index === 0) return Math.max(0, anchor.column);
+    const previous = anchors[index - 1];
+    return Math.max(0, anchor.column - previous.column - previous.chord.length);
+  });
+  const totalGaps = rawGaps.reduce((total, gap) => total + gap, 0);
+  const availableGapChars = Math.max(0, availableChars - labelChars);
+  const gapScale = totalGaps > availableGapChars && totalGaps > 0
+    ? availableGapChars / totalGaps
+    : 1;
+
+  let nextColumn = 0;
+  const fitted = anchors.map((anchor, index) => {
+    const column = nextColumn + Math.floor(rawGaps[index] * gapScale);
+    nextColumn = column + anchor.chord.length;
+    return { ...anchor, column };
+  });
+
+  return [fitted];
+}
+
+function renderChordLyrics(content: string, maxChars: number) {
   const lines = content.split('\n');
   const rows: Array<{ key: number; lyric: string; chords: PrintChordAnchor[]; spacer?: boolean }> = [];
 
@@ -178,10 +227,16 @@ function renderChordLyrics(content: string) {
 
       if (nextLine?.trim() && !looksLikeChordLine(nextLine)) {
         const lyricLine = parseBracketChords(nextLine);
+        const mergedChords = [...chordLine, ...lyricLine.chords]
+          .sort((left, right) => left.column - right.column)
+          .filter((anchor, chordIndex, anchors) => {
+            const previous = anchors[chordIndex - 1];
+            return !previous || previous.column !== anchor.column || previous.chord !== anchor.chord;
+          });
         rows.push({
           key: index,
           lyric: lyricLine.lyric,
-          chords: [...chordLine, ...lyricLine.chords],
+          chords: mergedChords,
         });
         index += 1;
       } else {
@@ -204,18 +259,23 @@ function renderChordLyrics(content: string) {
       return { ...anchor, column };
     });
     const chordOnlyRow = chordAnchors.length > 0 && !row.lyric;
+    const chordRows = chordOnlyRow ? [chordAnchors] : fitChordAnchors(chordAnchors, maxChars);
 
     return (
       <div key={row.key} className={`print-chord-lyric-pair${chordOnlyRow ? ' is-chord-only' : ''}`}>
-        {chordAnchors.length > 0 && (
-          <div className={`print-chord-row${chordOnlyRow ? ' print-chord-row--standalone' : ''}`} aria-label={`Chords: ${chordAnchors.map(anchor => anchor.chord).join(', ')}`}>
-            {chordAnchors.map((anchor, chordIndex) => (
+        {chordRows.map((anchors, rowIndex) => (
+          <div
+            key={`${row.key}-chords-${rowIndex}`}
+            className={`print-chord-row${chordOnlyRow ? ' print-chord-row--standalone' : ''}`}
+            aria-label={`Chords: ${anchors.map(anchor => anchor.chord).join(', ')}`}
+          >
+            {anchors.map((anchor, chordIndex) => (
               <span key={`${anchor.chord}-${chordIndex}`} style={chordOnlyRow ? undefined : { left: `${anchor.column}ch` }}>
                 {anchor.chord}
               </span>
             ))}
           </div>
-        )}
+        ))}
         {row.lyric ? <div className="print-lyric-row">{row.lyric}</div> : null}
       </div>
     );
@@ -266,10 +326,12 @@ function PrintSongSection({
   lineupSong,
   fullSong,
   section,
+  maxChordLineChars,
 }: {
   lineupSong: LineupSongItem;
   fullSong?: Song;
   section: SongSection;
+  maxChordLineChars: number;
 }) {
   const originalKey = fullSong?.original_key || lineupSong.original_key || getLeaderKey(lineupSong, fullSong);
   const leaderKey = getLeaderKey(lineupSong, fullSong);
@@ -281,7 +343,7 @@ function PrintSongSection({
     <section className="print-song-section">
       <h4>{section.section_type}</h4>
       <div className="print-song-lines">
-        {renderChordLyrics(transposedContent)}
+        {renderChordLyrics(transposedContent, maxChordLineChars)}
       </div>
     </section>
   );
@@ -297,7 +359,7 @@ type PrintPageLayout = {
   columns: number[][];
 };
 
-function buildPrintFlowBlocks(lineup: ServiceLineup, songsById: Record<string, Song>): PrintFlowBlock[] {
+function buildPrintFlowBlocks(lineup: ServiceLineup, songsById: Record<string, Song>, maxChordLineChars: number): PrintFlowBlock[] {
   const blocks: PrintFlowBlock[] = [];
 
   lineup.sections.forEach(category => {
@@ -333,7 +395,7 @@ function buildPrintFlowBlocks(lineup: ServiceLineup, songsById: Record<string, S
             <PrintSongHeading lineupSong={lineupSong} fullSong={fullSong} />
             {songNotes}
             {sections[0] ? (
-              <PrintSongSection lineupSong={lineupSong} fullSong={fullSong} section={sections[0]} />
+              <PrintSongSection lineupSong={lineupSong} fullSong={fullSong} section={sections[0]} maxChordLineChars={maxChordLineChars} />
             ) : (
               <p className="print-no-lyrics">Lyrics not found for this song.</p>
             )}
@@ -346,7 +408,7 @@ function buildPrintFlowBlocks(lineup: ServiceLineup, songsById: Record<string, S
           key: `song-${songKey}-section-${section.id || section.section_type || sectionIndex}`,
           content: (
             <article className={`print-song print-song--fragment${sectionIndex === sections.length - 2 ? ' is-song-end' : ''}`}>
-              <PrintSongSection lineupSong={lineupSong} fullSong={fullSong} section={section} />
+              <PrintSongSection lineupSong={lineupSong} fullSong={fullSong} section={section} maxChordLineChars={maxChordLineChars} />
             </article>
           ),
         });
@@ -415,9 +477,15 @@ export default function PrintLineup() {
   const [rootWidth, setRootWidth] = useState(0);
   const rootRef = useRef<HTMLElement>(null);
   const measureColumnRef = useRef<HTMLDivElement>(null);
+  const previewPageWidth = rootWidth || Math.min(typeof window === 'undefined' ? 794 : window.innerWidth, 793.7);
+  const previewPadding = Math.min(29, Math.max(14, previewPageWidth * 0.036));
+  const previewColumnGap = columnCount > 1 ? 0.28 * 96 : 0;
+  const previewColumnWidth = (previewPageWidth - previewPadding * 2 - 2 - previewColumnGap) / columnCount;
+  const chordCharacterWidth = lyricsSize * (96 / 72) * 0.6;
+  const maxChordLineChars = Math.max(12, Math.floor(previewColumnWidth / chordCharacterWidth) - 1);
   const flowBlocks = useMemo(
-    () => lineup ? buildPrintFlowBlocks(lineup, songsById) : [],
-    [lineup, songsById]
+    () => lineup ? buildPrintFlowBlocks(lineup, songsById, maxChordLineChars) : [],
+    [lineup, songsById, maxChordLineChars]
   );
 
   useEffect(() => {
