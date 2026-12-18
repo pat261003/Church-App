@@ -551,20 +551,20 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 /* Lineup print preview mirrors an A4 page and adapts to narrower screens. */
 .print-lineup-root { position: relative; box-sizing: border-box; container-type: inline-size; width: min(100%, 210mm); max-width: 210mm; margin: clamp(12px, 2.5vw, 24px) auto; padding: 0; color: #172033; }
 .print-page-viewport { position: relative; width: 100%; height: var(--print-preview-sheet-height, 1122px); margin: 0 0 clamp(8px, 1.5vw, 14px); }
-.print-page-sheet { position: absolute; top: 0; left: calc((100% - var(--print-preview-sheet-width, 793px)) / 2); box-sizing: border-box; container-type: inline-size; width: 210mm; height: 297mm; min-height: 297mm; margin: 0; padding: 7.62mm; transform: scale(var(--print-preview-scale, 1)); transform-origin: top left; border: 1px solid #d6deeb; border-radius: 10px; background: #fff; box-shadow: 0 10px 24px #0b195714; }
+.print-page-sheet { position: absolute; top: 0; left: calc((100% - var(--print-preview-sheet-width, 793px)) / 2); display: flex; flex-direction: column; box-sizing: border-box; container-type: inline-size; width: 210mm; height: 297mm; min-height: 297mm; margin: 0; padding: 7.62mm; transform: scale(var(--print-preview-scale, 1)); transform-origin: top left; border: 1px solid #d6deeb; border-radius: 10px; background: #fff; box-shadow: 0 10px 24px #0b195714; }
 .print-lineup-cover__header { display: grid; grid-template-columns: 90px minmax(0, 1fr) 90px; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 2px solid #142453; }
 .print-lineup-cover__header img { grid-column: 1; width: 90px; height: 90px; object-fit: contain; }
 .print-lineup-cover__identity { grid-column: 2; min-width: 0; text-align: center; }
 .print-lineup-cover__identity p, .print-lineup-cover__identity h1, .print-lineup-cover__identity h2 { margin: 0; }
 .print-lineup-cover__eyebrow { color: #53617a; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.print-lineup-cover__identity h1 { color: #142453; font-size: 28px; font-weight: 850; line-height: 1.15; }
-.print-lineup-cover__identity h2 { color: #172033; font-size: 18px; font-weight: 750; line-height: 1.3; }
+.print-lineup-cover__identity h1 { color: #142453; font-size: 28px; font-weight: 700; line-height: 1.15; }
+.print-lineup-cover__identity h2 { color: #172033; font-size: 18px; font-weight: 600; line-height: 1.3; }
 .print-lineup-cover__identity p:not(.print-lineup-cover__eyebrow) { display: inline-block; margin: 5px 16px 0 0; font-size: 14px; }
 .print-lineup-cover__notes { margin: 14px 0 0; padding: 10px 12px; border-left: 3px solid #8ca0c6; background: #f2f5fa; white-space: pre-wrap; }
 .print-lineup-cover__summary-heading { margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #c6cfdd; color: #142453; font-size: 20px; }
 .print-lineup-summary-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 8px; }
 .print-lineup-summary-section { min-width: 0; }
-.print-lineup-summary-section h3 { margin: 0 0 6px; padding: 6px 8px; border-radius: 5px; background: #edf1f7; color: #142453; font-size: 13px; font-weight: 800; text-transform: uppercase; }
+.print-lineup-summary-section h3 { margin: 0 0 6px; padding: 6px 8px; border-radius: 5px; background: #edf1f7; color: #142453; font-size: 13px; font-weight: 700; text-transform: uppercase; }
 .print-lineup-summary-section ol { margin: 0; padding-left: 24px; }
 .print-lineup-summary-section li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid #e6eaf0; font-size: clamp(12px, 1.38cqw, 13px); line-height: 1.25; }
 .print-lineup-summary-song { min-width: 0; font-weight: 600; }
@@ -575,20 +575,20 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 .print-page-columns.has-one-column { grid-template-columns: minmax(0, 1fr); }
 .print-page-column { display: flex; min-width: 0; flex-direction: column; gap: .07in; }
 .print-flow-block { display: flow-root; min-width: 0; break-inside: avoid; }
-.print-flow-category h3 { margin: 0; padding: 6px 8px; border-radius: 5px; background: #edf1f7; color: #142453; font-size: 13px; font-weight: 800; text-transform: uppercase; }
+.print-flow-category h3 { margin: 0; padding: 6px 8px; border-radius: 5px; background: #edf1f7; color: #142453; font-size: 13px; font-weight: 700; text-transform: uppercase; }
 .print-flow-category p { margin: 5px 0 0; color: #53617a; font-size: 12px; }
 .print-song { min-width: 0; margin: 0; padding: 0; border: 0; }
 .print-song--fragment.is-song-end { padding-bottom: .09in; border-bottom: 1px solid #d8dee8; }
 .print-song-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 6px; break-after: avoid-column; }
 .print-song-heading__title { min-width: 0; }
 .print-song-heading h3, .print-song-heading p { margin: 0; }
-.print-song-heading h3 { color: #172033; font-size: clamp(12px, 1.68cqw, 13.33px); font-weight: 800; line-height: 1.25; }
+.print-song-heading h3 { color: #172033; font-size: clamp(12px, 1.68cqw, 13.33px); font-weight: 700; line-height: 1.25; }
 .print-song-heading p, .print-song-heading__key small { display: block; color: #53617a; font-size: 12px; }
 .print-song-heading__key { flex: 0 0 auto; text-align: right; white-space: nowrap; }
 .print-song-heading__key strong { color: #142453; }
 .print-song-notes, .print-song-link, .print-no-lyrics { margin: 5px 0; color: #53617a; font-size: 12px; overflow-wrap: anywhere; }
 .print-song-section { margin: 0; break-inside: avoid; }
-.print-song-section h4 { display: inline-block; margin: 0 0 5px; padding: 3px 6px; border-radius: 3px; background: #edf1f7; color: #263a63; font-size: 11px; font-weight: 800; letter-spacing: .025em; text-transform: uppercase; }
+.print-song-section h4 { display: inline-block; margin: 0 0 5px; padding: 3px 6px; border-radius: 3px; background: #edf1f7; color: #263a63; font-size: 11px; font-weight: 700; letter-spacing: .025em; text-transform: uppercase; }
 .print-song-lines { color: #172033; font: var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace; overflow-wrap: anywhere; }
 .print-chord-lyric-pair { position: relative; min-height: 1.2em; white-space: pre-wrap; }
 .print-chord-row { position: relative; height: 1.18em; color: var(--print-chord-color, #164a9c); font-weight: 700; }
@@ -600,7 +600,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 .print-lyric-spacer { height: .55em; }
 .print-page-measure { position: absolute; z-index: -1; top: 0; left: -10000px; width: 210mm; height: auto; overflow: visible; visibility: hidden; container-type: inline-size; }
 .print-page-measure__column { width: 354px; }
-.print-preview-page-caption { margin-top: 10px; color: #63718a; font-size: 11px; text-align: right; }
+.print-page-number { width: 100%; margin-top: auto; padding-top: 5px; border-top: 1px solid #d8dee8; color: #63718a; font-size: 11px; line-height: 1.2; text-align: right; }
 .print-lineup-actions { display: flex; justify-content: center; gap: 12px; margin-top: 24px; }
 .app-shell--print { min-height: 0; }
 .app-shell--print > .app-main--print { flex: 0 0 auto; }
@@ -678,7 +678,6 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     padding: 0 !important;
   }
 
-  .print-preview-page-caption,
   .print-page-measure { display: none !important; }
 
   .print-lineup-lyrics {
@@ -751,13 +750,13 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     margin: 0.015in 0;
     color: #142453;
     font-size: 19pt;
-    font-weight: 850;
+    font-weight: 700;
     line-height: 1.12;
   }
   .print-lineup-cover__identity h2 {
     color: #172033;
     font-size: 12pt;
-    font-weight: 750;
+    font-weight: 600;
     line-height: 1.2;
   }
   .print-lineup-cover__identity p:not(.print-lineup-cover__eyebrow) {
@@ -779,7 +778,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     border-bottom: 1px solid #c6cfdd;
     color: #142453;
     font-size: 12pt;
-    font-weight: 800;
+    font-weight: 700;
   }
   .print-lineup-summary-grid {
     display: grid;
@@ -798,7 +797,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     background: #edf1f7;
     color: #142453;
     font-size: 8pt;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.2;
     text-transform: uppercase;
   }
@@ -846,7 +845,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     background: #edf1f7;
     color: #142453;
     font-size: 9pt;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.2;
     text-transform: uppercase;
   }
@@ -864,7 +863,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
   .print-song-heading h3 {
     color: #172033;
     font-size: 10pt;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.2;
   }
   .print-song-heading__title { min-width: 0; }
@@ -889,7 +888,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     border-radius: 2px;
     background: #edf1f7;
     color: #263a63;
-    font: 800 8pt/1.15 Arial, sans-serif;
+    font: 700 8pt/1.15 Arial, sans-serif;
     letter-spacing: 0.025em;
     text-transform: uppercase;
   }
