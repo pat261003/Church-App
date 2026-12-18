@@ -108,19 +108,20 @@ export function stackChordAnchors(anchors: ChordAnchor[]) {
     if (seen.has(duplicateKey)) return;
     seen.add(duplicateKey);
 
-    // Use the compact visual label width rather than its raw character count.
-    // If two short labels barely touch, move the later chip by only a fraction
-    // of a lyric column; larger collisions go on a separate chord row.
-    const labelWidth = Math.max(0.82, anchor.chord.length * 0.7 + 0.36);
+    // Reserve the visible outline width plus a small gap. If two short labels
+    // nearly touch, move the later chip by a fraction of a lyric column;
+    // larger collisions go on a separate row.
+    const labelWidth = Math.max(1.35, anchor.chord.length * 0.62 + 0.73);
+    const labelGap = 0.18;
     let displayColumn = anchor.column;
     let rowIndex = rowEnds.findIndex((end, index) => {
       const previousAnchor = lastAnchors[index];
-      const requiredNudge = end + 0.05 - anchor.column;
-      return Boolean(previousAnchor && anchor.column > previousAnchor.column && requiredNudge > 0 && requiredNudge <= 0.25);
+      const requiredNudge = end + labelGap - anchor.column;
+      return Boolean(previousAnchor && anchor.column > previousAnchor.column && requiredNudge > 0 && requiredNudge <= 0.65);
     });
-    if (rowIndex >= 0) displayColumn = rowEnds[rowIndex] + 0.05;
+    if (rowIndex >= 0) displayColumn = rowEnds[rowIndex] + labelGap;
     else {
-      rowIndex = rowEnds.findIndex(end => end + 0.05 <= anchor.column);
+      rowIndex = rowEnds.findIndex(end => end + labelGap <= anchor.column);
       if (rowIndex < 0) rowIndex = rows.length;
     }
     if (!rows[rowIndex]) rows.push([]);
