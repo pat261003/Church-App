@@ -334,18 +334,23 @@ function getInitialWheels(): WheelData[] {
 
 function SledIllustration() {
   return (
-    <svg className="sled-racer__art" viewBox="0 0 54 42" role="img" aria-label="Santa in a sled">
-      <path d="M5 30h42l-5 5H13c-4 0-7-2-8-5Z" fill="#b42336" />
-      <path d="M8 36h34c-2 3-5 4-9 4H16c-4 0-7-1-8-4Z" fill="none" stroke="#7c1d2b" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M12 26 9 20h26l7 10H14Z" fill="#e54c4c" />
-      <circle cx="27" cy="15" r="10" fill="#f5c6a5" />
-      <path d="M17 12c1-8 15-12 21-3-5-1-9 0-13 3h-8Z" fill="#c3263d" />
-      <path d="M16 12h24" stroke="#fff4df" strokeWidth="4" strokeLinecap="round" />
-      <circle cx="23.5" cy="15" r="1" fill="#28344d" />
-      <circle cx="31.5" cy="15" r="1" fill="#28344d" />
-      <path d="M20 20c2 3 11 4 14 0" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
-      <circle cx="37.5" cy="5" r="3" fill="#fff4df" />
-      <path d="m19 25 4 5m6-5 4 5" stroke="#ffe7b3" strokeWidth="2" strokeLinecap="round" />
+    <svg className="sled-racer__art" viewBox="0 0 72 54" aria-hidden="true" focusable="false">
+      <path d="M5 40h60l-7 7H20c-8 0-13-2-15-7Z" fill="#b42336" />
+      <path d="M10 48h47c-3 3-7 4-13 4H22c-6 0-10-1-12-4Z" fill="none" stroke="#7c1d2b" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="m45 28 10-8 10 5-4 14H46Z" fill="#b08a48" stroke="#72552e" strokeWidth="1.5" />
+      <path d="m49 27 10 11m3-11L51 38" stroke="#d7c08d" strokeWidth="2" />
+      <path d="M17 34 12 27h37l10 14H21Z" fill="#e54c4c" stroke="#b42336" strokeWidth="1.5" />
+      <path d="M21 30h27" stroke="#ffcf3e" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M27 28c1-8 6-11 13-10l7 12-4 8H29Z" fill="#c3263d" />
+      <path d="M30 31h13v5H30Z" fill="#f0c54e" />
+      <circle cx="35" cy="16" r="10" fill="#f5c6a5" />
+      <path d="M25 13c1-8 15-12 21-3-5-1-9 0-13 3h-8Z" fill="#c3263d" />
+      <path d="M24 13h24" stroke="#fff4df" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="45.5" cy="5" r="3" fill="#fff4df" />
+      <circle cx="31.5" cy="16" r="1" fill="#28344d" />
+      <circle cx="38.5" cy="16" r="1" fill="#28344d" />
+      <path d="M29 20c2 4 10 4 13 0" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" />
+      <path d="m26 28-5 4m21-4 5 4" stroke="#f5c6a5" strokeWidth="3" strokeLinecap="round" />
     </svg>
   );
 }
@@ -454,31 +459,56 @@ function SledRace({
       {entries.length < 2 ? (
         <p className="sled-race-empty">Load attendees from the attendance tab or add at least two names in Entries to start.</p>
       ) : (
-        <div className="sled-race-tracklist" aria-label="Race lanes">
-          {(race?.racers || entries).map((entry, index) => (
-            <div className="sled-race-lane" key={`${entry}-${index}`}>
-              <div className="sled-race-lane__name">
-                <span className="sled-race-lane__number">{index + 1}</span>
-                <span className="sled-race-name" title={entry}>{entry}</span>
-                {winner && race?.winnerIndex === index && <span className="sled-race-lane__winner" aria-label="Winner">1st</span>}
-              </div>
-              <div className={`sled-race-track${winner && race?.winnerIndex === index ? ' is-winner' : ''}`}>
-                <span className="sled-race-track__snow" aria-hidden="true" />
-                <span className="sled-race-finish" aria-hidden="true" />
-                <span
-                  className={`sled-racer-runner${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}`}
-                  style={race ? { animationDuration: `${race.durations[index]}ms`, animationPlayState: race.phase === 'finished' ? 'paused' : 'running' } : undefined}
-                  aria-hidden="true"
-                >
-                  <SledIllustration />
-                </span>
-              </div>
+        <div className="sled-race-tracklist" role="group" aria-label="Race field">
+          <div
+            className="sled-race-scene"
+            style={{ height: `${Math.max(280, 112 + (race?.racers || entries).length * 48)}px` }}
+          >
+            <span className="sled-race-sun" aria-hidden="true" />
+            <span className="sled-race-cloud sled-race-cloud--one" aria-hidden="true" />
+            <span className="sled-race-cloud sled-race-cloud--two" aria-hidden="true" />
+            <span className="sled-race-snowfall" aria-hidden="true" />
+            <span className="sled-race-hill sled-race-hill--back" aria-hidden="true" />
+            <span className="sled-race-hill sled-race-hill--front" aria-hidden="true" />
+            <span className="sled-race-tree sled-race-tree--one" aria-hidden="true"><svg viewBox="0 0 36 52"><path d="M18 2 5 21h7L3 34h11l-5 9h18l-5-9h11l-9-13h7L18 2Z" fill="#23814d" stroke="#145b38" strokeWidth="2"/><path d="M15 43h6v7h-6z" fill="#79502f"/></svg></span>
+            <span className="sled-race-tree sled-race-tree--two" aria-hidden="true"><svg viewBox="0 0 36 52"><path d="M18 2 5 21h7L3 34h11l-5 9h18l-5-9h11l-9-13h7L18 2Z" fill="#23814d" stroke="#145b38" strokeWidth="2"/><path d="M15 43h6v7h-6z" fill="#79502f"/></svg></span>
+            <div className="sled-race-scene__heading">
+              <span>{race?.phase === 'racing' ? 'The race is on' : race?.phase === 'finished' ? 'Race complete' : 'Racers at the starting line'}</span>
+              <small>{(race?.racers || entries).length} sleds</small>
             </div>
-          ))}
+            <span className="sled-race-start-line" aria-hidden="true" />
+            <div className="sled-race-finish" role="img" aria-label="Finish line">
+              <span>FINISH</span>
+            </div>
+            {(race?.racers || entries).map((entry, index) => {
+              const isWinner = Boolean(winner && race?.winnerIndex === index);
+
+              return (
+                <div
+                  className={`sled-race-contestant${isWinner ? ' is-winner' : ''}`}
+                  key={`${entry}-${index}`}
+                  style={{ top: `${52 + index * 48}px` }}
+                >
+                  <span className="sled-race-name-tag" title={entry}>
+                    {entry}
+                    {isWinner && <strong>🏆 Winner</strong>}
+                  </span>
+                  <span
+                    className={`sled-racer-runner${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}`}
+                    style={race ? { animationDuration: `${race.durations[index]}ms`, animationPlayState: race.phase === 'finished' ? 'paused' : 'running' } : undefined}
+                    aria-hidden="true"
+                  >
+                    <SledIllustration />
+                  </span>
+                </div>
+              );
+            })}
+            <span className="sled-race-snowbank" aria-hidden="true" />
+          </div>
         </div>
       )}
 
-      {winner && <div className="sled-race-winner" role="status" aria-live="polite"><span aria-hidden="true">🏁</span><span>Winner</span><strong>{winner}</strong></div>}
+      {winner && <div className="sled-race-winner" role="status" aria-live="polite"><span className="sled-race-winner__flag" aria-hidden="true">🏁</span><span className="sled-race-winner__copy"><small>THE WINNER IS</small><strong>{winner}</strong></span><span className="sled-race-winner__trophy" aria-hidden="true">🏆</span></div>}
     </div>
   );
 }
