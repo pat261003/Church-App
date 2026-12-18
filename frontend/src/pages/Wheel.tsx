@@ -388,6 +388,8 @@ function SledRace({
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [isRaceFullView, setIsRaceFullView] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(() => window.innerWidth < 640);
+  const [raceSceneWidth, setRaceSceneWidth] = useState(0);
+  const raceSceneRef = useRef<HTMLDivElement | null>(null);
   const raceIdRef = useRef(0);
   const finishedRaceIdRef = useRef<number | null>(null);
   const onWinnerRef = useRef(onWinner);
@@ -414,6 +416,20 @@ function SledRace({
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  useEffect(() => {
+    const scene = raceSceneRef.current;
+    if (!scene) return;
+    const measureScene = () => setRaceSceneWidth(scene.getBoundingClientRect().width);
+    measureScene();
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(measureScene);
+      observer.observe(scene);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', measureScene);
+    return () => window.removeEventListener('resize', measureScene);
+  }, [entries.length]);
 
   useEffect(() => {
     if (!isRaceFullView) return;
@@ -501,6 +517,9 @@ function SledRace({
   const raceSceneHeight = Math.max(360, 75 + Math.max(0, racerRowCount - 1) * racerRowPitch + (racerColumns - 1) * racerColumnStagger + racerUnitHeight);
   const raceFinishPercent = isCompactViewport ? 68 : 84;
   const raceFinishPosition = `${raceFinishPercent}%`;
+  const raceSpriteWidth = isCompactViewport ? 90 : 140;
+  const measuredSceneWidth = raceSceneWidth || window.innerWidth;
+  const racerSafeFinishPercent = Math.max(0, raceFinishPercent - ((raceSpriteWidth + 12) / measuredSceneWidth) * 100);
 
   return (
     <div className={`sled-race-card min-w-0 w-full flex flex-col gap-4${isRaceFullView ? ' is-full-view' : ''}`}>
@@ -543,6 +562,7 @@ function SledRace({
         <p className="sled-race-empty">Load attendees from the attendance tab or add at least two names in Entries to start.</p>
       ) : (
         <div
+          ref={raceSceneRef}
           className="sled-race-scene"
           role="group"
           aria-label="Race field"
@@ -550,7 +570,7 @@ function SledRace({
             height: `${raceSceneHeight}px`,
             '--race-finish-x': raceFinishPosition,
             '--race-finish-overrun': isCompactViewport ? '20px' : '24px',
-            '--race-sled-width': isCompactViewport ? '90px' : '140px',
+            '--race-sled-width': `${raceSpriteWidth}px`,
           } as CSSProperties}
         >
           <span className="sled-race-sun" aria-hidden="true" />
@@ -571,8 +591,9 @@ function SledRace({
               const column = index % racerColumns;
               const row = Math.floor(index / racerColumns);
               const isWinner = Boolean(winner && race?.winnerIndex === index);
-              const startLeft = (isCompactViewport ? 20 : 12) + column * (isCompactViewport ? 16 : 13) + (row % 2 ? 2 : 0);
-              const targetLeft = startLeft + (raceFinishPercent - startLeft) * (race?.finishProgress[index] ?? 0.92);
+              const preferredStartLeft = (isCompactViewport ? 8 : 12) + column * (isCompactViewport ? 17 : 13) + (row % 2 ? 2 : 0);
+              const startLeft = Math.min(preferredStartLeft, Math.max(2, racerSafeFinishPercent - 8));
+              const targetLeft = startLeft + (racerSafeFinishPercent - startLeft) * (race?.finishProgress[index] ?? 0.92);
               const pace = race?.paces[index] || 'slow';
 
               return (
