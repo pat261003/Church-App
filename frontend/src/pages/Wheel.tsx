@@ -456,42 +456,34 @@ function SledRace({
         </button>
       </div>
 
+      {winner && <div className="sled-race-winner" role="status" aria-live="polite"><span className="sled-race-winner__flag" aria-hidden="true">🏁</span><span className="sled-race-winner__copy"><small>THE WINNER IS</small><strong>{winner}</strong></span><span className="sled-race-winner__trophy" aria-hidden="true">🏆</span></div>}
+
       {entries.length < 2 ? (
         <p className="sled-race-empty">Load attendees from the attendance tab or add at least two names in Entries to start.</p>
       ) : (
-        <div className="sled-race-tracklist" role="group" aria-label="Race field">
-          <div
-            className="sled-race-scene"
-            style={{ height: `${Math.max(280, 112 + (race?.racers || entries).length * 48)}px` }}
-          >
-            <span className="sled-race-sun" aria-hidden="true" />
-            <span className="sled-race-cloud sled-race-cloud--one" aria-hidden="true" />
-            <span className="sled-race-cloud sled-race-cloud--two" aria-hidden="true" />
-            <span className="sled-race-snowfall" aria-hidden="true" />
-            <span className="sled-race-hill sled-race-hill--back" aria-hidden="true" />
-            <span className="sled-race-hill sled-race-hill--front" aria-hidden="true" />
-            <span className="sled-race-tree sled-race-tree--one" aria-hidden="true"><svg viewBox="0 0 36 52"><path d="M18 2 5 21h7L3 34h11l-5 9h18l-5-9h11l-9-13h7L18 2Z" fill="#23814d" stroke="#145b38" strokeWidth="2"/><path d="M15 43h6v7h-6z" fill="#79502f"/></svg></span>
-            <span className="sled-race-tree sled-race-tree--two" aria-hidden="true"><svg viewBox="0 0 36 52"><path d="M18 2 5 21h7L3 34h11l-5 9h18l-5-9h11l-9-13h7L18 2Z" fill="#23814d" stroke="#145b38" strokeWidth="2"/><path d="M15 43h6v7h-6z" fill="#79502f"/></svg></span>
-            <div className="sled-race-scene__heading">
-              <span>{race?.phase === 'racing' ? 'The race is on' : race?.phase === 'finished' ? 'Race complete' : 'Racers at the starting line'}</span>
-              <small>{(race?.racers || entries).length} sleds</small>
-            </div>
-            <span className="sled-race-start-line" aria-hidden="true" />
-            <div className="sled-race-finish" role="img" aria-label="Finish line">
-              <span>FINISH</span>
-            </div>
+        <div className="sled-race-scene" role="group" aria-label="Race field">
+          <span className="sled-race-sun" aria-hidden="true" />
+          <span className="sled-race-cloud sled-race-cloud--one" aria-hidden="true" />
+          <span className="sled-race-cloud sled-race-cloud--two" aria-hidden="true" />
+          <span className="sled-race-snowfall" aria-hidden="true" />
+          <span className="sled-race-hill sled-race-hill--back" aria-hidden="true" />
+          <span className="sled-race-hill sled-race-hill--front" aria-hidden="true" />
+          <span className="sled-race-tree sled-race-tree--one" aria-hidden="true"><svg viewBox="0 0 36 52"><path d="M18 2 5 21h7L3 34h11l-5 9h18l-5-9h11l-9-13h7L18 2Z" fill="#23814d" stroke="#145b38" strokeWidth="2"/><path d="M15 43h6v7h-6z" fill="#79502f"/></svg></span>
+          <span className="sled-race-tree sled-race-tree--two" aria-hidden="true"><svg viewBox="0 0 36 52"><path d="M18 2 5 21h7L3 34h11l-5 9h18l-5-9h11l-9-13h7L18 2Z" fill="#23814d" stroke="#145b38" strokeWidth="2"/><path d="M15 43h6v7h-6z" fill="#79502f"/></svg></span>
+          <div className="sled-race-scene__heading">
+            <span>{race?.phase === 'racing' ? 'The race is on' : race?.phase === 'finished' ? 'Race complete' : 'Racers at the starting line'}</span>
+            <small>{(race?.racers || entries).length} sleds</small>
+          </div>
+          <div className="sled-race-finish" role="img" aria-label="Finish line"><span>FINISH</span></div>
+          <div className="sled-race-contestants">
             {(race?.racers || entries).map((entry, index) => {
               const isWinner = Boolean(winner && race?.winnerIndex === index);
 
               return (
-                <div
-                  className={`sled-race-contestant${isWinner ? ' is-winner' : ''}`}
-                  key={`${entry}-${index}`}
-                  style={{ top: `${52 + index * 48}px` }}
-                >
+                <div className={`sled-race-contestant${isWinner ? ' is-winner' : ''}`} key={`${entry}-${index}`}>
                   <span className="sled-race-name-tag" title={entry}>
                     {entry}
-                    {isWinner && <strong>🏆 Winner</strong>}
+                    {isWinner && <strong>🏆</strong>}
                   </span>
                   <span
                     className={`sled-racer-runner${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}`}
@@ -503,12 +495,10 @@ function SledRace({
                 </div>
               );
             })}
-            <span className="sled-race-snowbank" aria-hidden="true" />
           </div>
+          <span className="sled-race-snowbank" aria-hidden="true" />
         </div>
       )}
-
-      {winner && <div className="sled-race-winner" role="status" aria-live="polite"><span className="sled-race-winner__flag" aria-hidden="true">🏁</span><span className="sled-race-winner__copy"><small>THE WINNER IS</small><strong>{winner}</strong></span><span className="sled-race-winner__trophy" aria-hidden="true">🏆</span></div>}
     </div>
   );
 }
