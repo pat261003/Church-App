@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { fetchLineup } from '../api/lineups';
 import { fetchSong } from '../api/songs';
@@ -10,13 +10,15 @@ import {
   SongSection,
 } from '../types';
 import { formatDatePH } from '../utils/csv';
+import LyricsScrollDock from '../components/LyricsScrollDock';
+import type { ChordColor } from '../utils/useChordColor';
 
 const SHARP_KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const FLAT_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const PRINT_CHORD_COLORS = [
-  { id: 'navy', label: 'Navy', value: '#164a9c', outline: '#b8c7df' },
-  { id: 'red', label: 'Red', value: '#b42318', outline: '#e7aaa6' },
-  { id: 'teal', label: 'Teal', value: '#0f766e', outline: '#9accc6' },
+  { id: 'original', value: '#31549c', outline: '#b8c7df' },
+  { id: 'sky', value: '#0369a1', outline: '#a9d4eb' },
+  { id: 'rose', value: '#be185d', outline: '#e8b1cc' },
 ] as const;
 
 function normalizeToSharp(note: string) {
@@ -198,16 +200,17 @@ function renderChordLyrics(content: string) {
     let nextOpenColumn = 0;
     const chordAnchors = row.chords.map(anchor => {
       const column = Math.max(anchor.column, nextOpenColumn);
-      nextOpenColumn = column + anchor.chord.length + 1;
+      nextOpenColumn = column + anchor.chord.length + (row.lyric ? 1 : 3);
       return { ...anchor, column };
     });
+    const chordOnlyRow = chordAnchors.length > 0 && !row.lyric;
 
     return (
-      <div key={row.key} className="print-chord-lyric-pair">
+      <div key={row.key} className={`print-chord-lyric-pair${chordOnlyRow ? ' is-chord-only' : ''}`}>
         {chordAnchors.length > 0 && (
-          <div className="print-chord-row" aria-label={`Chords: ${chordAnchors.map(anchor => anchor.chord).join(', ')}`}>
+          <div className={`print-chord-row${chordOnlyRow ? ' print-chord-row--standalone' : ''}`} aria-label={`Chords: ${chordAnchors.map(anchor => anchor.chord).join(', ')}`}>
             {chordAnchors.map((anchor, chordIndex) => (
-              <span key={`${anchor.chord}-${chordIndex}`} style={{ left: `${anchor.column * 0.6}em` }}>
+              <span key={`${anchor.chord}-${chordIndex}`} style={chordOnlyRow ? undefined : { left: `${anchor.column * 0.6}em` }}>
                 {anchor.chord}
               </span>
             ))}
@@ -230,7 +233,7 @@ function getLeaderKey(lineupSong: LineupSongItem, fullSong?: Song) {
   );
 }
 
-function PrintSongLyrics({
+function PrintSongHeading({
   lineupSong,
   fullSong,
 }: {
@@ -239,52 +242,165 @@ function PrintSongLyrics({
 }) {
   const title = fullSong?.title || lineupSong.title || 'Untitled Song';
   const artist = fullSong?.artist || lineupSong.artist;
-  const originalKey = fullSong?.original_key || lineupSong.original_key || getLeaderKey(lineupSong, fullSong);
   const leaderKey = getLeaderKey(lineupSong, fullSong);
-  const sections = fullSong?.sections || [];
+  const originalKey = fullSong?.original_key || lineupSong.original_key || leaderKey;
 
   return (
-    <article className="print-song">
-      <header className="print-song-heading">
-        <div className="print-song-heading__title">
-          <h3>{title}</h3>
-          {artist && <p>{artist}</p>}
-        </div>
+    <header className="print-song-heading">
+      <div className="print-song-heading__title">
+        <h3>{title}</h3>
+        {artist && <p>{artist}</p>}
+      </div>
 
-        <div className="print-song-heading__key">
-          <strong>Key: {leaderKey || '—'}</strong>
-          {originalKey && leaderKey && originalKey !== leaderKey && (
-            <small>Original: {originalKey}</small>
-          )}
-        </div>
-      </header>
-
-      {lineupSong.notes && <p className="print-song-notes">Notes: {lineupSong.notes}</p>}
-
-      {lineupSong.song_link && (
-        <p className="print-song-link">Song reference: {lineupSong.song_link}</p>
-      )}
-
-      {sections.length === 0 ? (
-        <p className="print-no-lyrics">Lyrics not found for this song.</p>
-      ) : (
-        sections.map((section: SongSection) => {
-          const transposedContent = originalKey && leaderKey
-            ? transposeSongContent(section.content, originalKey, leaderKey)
-            : section.content;
-
-          return (
-            <section key={section.id || section.section_type} className="print-song-section">
-              <h4>{section.section_type}</h4>
-              <div className="print-song-lines">
-                {renderChordLyrics(transposedContent)}
-              </div>
-            </section>
-          );
-        })
-      )}
-    </article>
+      <div className="print-song-heading__key">
+        <strong>Key: {leaderKey || '—'}</strong>
+        {originalKey && leaderKey && originalKey !== leaderKey && (
+          <small>Original: {originalKey}</small>
+        )}
+      </div>
+    </header>
   );
+}
+
+function PrintSongSection({
+  lineupSong,
+  fullSong,
+  section,
+}: {
+  lineupSong: LineupSongItem;
+  fullSong?: Song;
+  section: SongSection;
+}) {
+  const originalKey = fullSong?.original_key || lineupSong.original_key || getLeaderKey(lineupSong, fullSong);
+  const leaderKey = getLeaderKey(lineupSong, fullSong);
+  const transposedContent = originalKey && leaderKey
+    ? transposeSongContent(section.content, originalKey, leaderKey)
+    : section.content;
+
+  return (
+    <section className="print-song-section">
+      <h4>{section.section_type}</h4>
+      <div className="print-song-lines">
+        {renderChordLyrics(transposedContent)}
+      </div>
+    </section>
+  );
+}
+
+type PrintFlowBlock = {
+  key: string;
+  content: ReactNode;
+  keepWithNext?: boolean;
+};
+
+type PrintPageLayout = {
+  columns: number[][];
+};
+
+function buildPrintFlowBlocks(lineup: ServiceLineup, songsById: Record<string, Song>): PrintFlowBlock[] {
+  const blocks: PrintFlowBlock[] = [];
+
+  lineup.sections.forEach(category => {
+    if (category.songs.length === 0) {
+      blocks.push({
+        key: `category-${category.id || category.section_name}`,
+        content: <div className="print-flow-category"><h3>{category.section_name}</h3><p>No songs listed</p></div>,
+      });
+      return;
+    }
+
+    blocks.push({
+      key: `category-${category.id || category.section_name}`,
+      keepWithNext: true,
+      content: <div className="print-flow-category"><h3>{category.section_name}</h3></div>,
+    });
+
+    category.songs.forEach((lineupSong, songIndex) => {
+      const fullSong = songsById[lineupSong.song_id];
+      const sections = fullSong?.sections || [];
+      const songKey = lineupSong.id || lineupSong.song_id || `${category.section_name}-${songIndex}`;
+      const songNotes = (
+        <>
+          {lineupSong.notes && <p className="print-song-notes">Notes: {lineupSong.notes}</p>}
+          {lineupSong.song_link && <p className="print-song-link">Song reference: {lineupSong.song_link}</p>}
+        </>
+      );
+
+      blocks.push({
+        key: `song-${songKey}-lead`,
+        content: (
+          <article className="print-song print-song--fragment">
+            <PrintSongHeading lineupSong={lineupSong} fullSong={fullSong} />
+            {songNotes}
+            {sections[0] ? (
+              <PrintSongSection lineupSong={lineupSong} fullSong={fullSong} section={sections[0]} />
+            ) : (
+              <p className="print-no-lyrics">Lyrics not found for this song.</p>
+            )}
+          </article>
+        ),
+      });
+
+      sections.slice(1).forEach((section, sectionIndex) => {
+        blocks.push({
+          key: `song-${songKey}-section-${section.id || section.section_type || sectionIndex}`,
+          content: (
+            <article className={`print-song print-song--fragment${sectionIndex === sections.length - 2 ? ' is-song-end' : ''}`}>
+              <PrintSongSection lineupSong={lineupSong} fullSong={fullSong} section={section} />
+            </article>
+          ),
+        });
+      });
+    });
+  });
+
+  return blocks;
+}
+
+function paginatePrintBlocks(
+  blocks: PrintFlowBlock[],
+  heights: number[],
+  columnCount: number,
+  firstPageCapacity: number,
+  pageCapacity: number,
+): PrintPageLayout[] {
+  const makePage = (): PrintPageLayout => ({ columns: Array.from({ length: columnCount }, () => []) });
+  const pages: PrintPageLayout[] = [makePage()];
+  const usedHeights: number[][] = [Array.from({ length: columnCount }, () => 0)];
+  const gap = 0.07 * 96;
+  let pageIndex = 0;
+  let columnIndex = 0;
+
+  const advanceColumn = () => {
+    if (columnIndex < columnCount - 1) {
+      columnIndex += 1;
+    } else {
+      pageIndex += 1;
+      pages.push(makePage());
+      usedHeights.push(Array.from({ length: columnCount }, () => 0));
+      columnIndex = 0;
+    }
+  };
+
+  for (let blockIndex = 0; blockIndex < blocks.length;) {
+    const group = [blockIndex];
+    if (blocks[blockIndex].keepWithNext && blockIndex + 1 < blocks.length) group.push(blockIndex + 1);
+    const groupHeight = group.reduce((height, index) => height + (heights[index] || 0), 0) + gap * (group.length - 1);
+    const capacity = pageIndex === 0 ? firstPageCapacity : pageCapacity;
+    const used = usedHeights[pageIndex][columnIndex];
+    const needed = groupHeight + (used > 0 ? gap : 0);
+
+    if (used > 0 && used + needed > capacity) {
+      advanceColumn();
+      continue;
+    }
+
+    pages[pageIndex].columns[columnIndex].push(...group);
+    usedHeights[pageIndex][columnIndex] += needed;
+    blockIndex += group.length;
+  }
+
+  return pages.filter(page => page.columns.some(column => column.length > 0));
 }
 
 export default function PrintLineup() {
@@ -293,7 +409,17 @@ export default function PrintLineup() {
   const [songsById, setSongsById] = useState<Record<string, Song>>({});
   const [loading, setLoading] = useState(true);
   const [lyricsSize, setLyricsSize] = useState(9);
-  const [chordColorId, setChordColorId] = useState<(typeof PRINT_CHORD_COLORS)[number]['id']>('navy');
+  const [chordColorId, setChordColorId] = useState<ChordColor>('original');
+  const [columnCount, setColumnCount] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 680px)').matches ? 1 : 2);
+  const [pageLayouts, setPageLayouts] = useState<PrintPageLayout[]>([]);
+  const [previewPageIndex, setPreviewPageIndex] = useState(0);
+  const [rootWidth, setRootWidth] = useState(0);
+  const rootRef = useRef<HTMLElement>(null);
+  const measureColumnRef = useRef<HTMLDivElement>(null);
+  const flowBlocks = useMemo(
+    () => lineup ? buildPrintFlowBlocks(lineup, songsById) : [],
+    [lineup, songsById]
+  );
 
   useEffect(() => {
     if (!id) return;
@@ -340,6 +466,55 @@ export default function PrintLineup() {
     loadLineupAndSongs();
   }, [id]);
 
+  useEffect(() => {
+    const updateColumns = () => setColumnCount(window.matchMedia('(max-width: 680px)').matches ? 1 : 2);
+    window.addEventListener('resize', updateColumns);
+    return () => window.removeEventListener('resize', updateColumns);
+  }, []);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const updateWidth = () => setRootWidth(Math.round(root.getBoundingClientRect().width));
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [lineup]);
+
+  useEffect(() => {
+    if (!lineup) return;
+    const originalTitle = document.title;
+    document.title = ' ';
+    return () => { document.title = originalTitle; };
+  }, [lineup]);
+
+  useLayoutEffect(() => {
+    const measureColumn = measureColumnRef.current;
+    const root = rootRef.current;
+    if (!measureColumn || !root || flowBlocks.length === 0) {
+      setPageLayouts([]);
+      return;
+    }
+
+    const pageWidth = rootWidth || root.getBoundingClientRect().width;
+    const padding = Math.min(29, Math.max(14, pageWidth * 0.036));
+    const border = 2;
+    const columnGap = columnCount > 1 ? 0.28 * 96 : 0;
+    const contentWidth = pageWidth - padding * 2 - border - columnGap;
+    measureColumn.style.width = `${contentWidth / columnCount}px`;
+
+    const measuredBlocks = Array.from(measureColumn.querySelectorAll<HTMLElement>('[data-flow-index]'));
+    const heights = flowBlocks.map((_, index) => measuredBlocks[index]?.getBoundingClientRect().height || 0);
+    const pageHeight = pageWidth * 1.414;
+    const printableHeight = pageHeight - padding * 2 - border;
+    setPageLayouts(paginatePrintBlocks(flowBlocks, heights, columnCount, printableHeight - 44, printableHeight));
+  }, [flowBlocks, lyricsSize, columnCount, rootWidth]);
+
+  useEffect(() => {
+    setPreviewPageIndex(index => Math.min(index, pageLayouts.length));
+  }, [pageLayouts.length]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -358,45 +533,34 @@ export default function PrintLineup() {
     '--print-chord-color': selectedChordColor.value,
     '--print-chord-outline': selectedChordColor.outline,
   } as CSSProperties;
+  const pageCount = pageLayouts.length + 1;
+  const selectedPage = Math.min(previewPageIndex, pageCount - 1);
+
+  const renderFlowBlock = (index: number) => (
+    <div key={flowBlocks[index].key} className="print-flow-block" data-flow-index={index}>
+      {flowBlocks[index].content}
+    </div>
+  );
 
   return (
-    <main className="print-lineup-root" style={previewStyle}>
-      <div className="no-print print-preview-controls" aria-label="Print preview controls">
-        <div className="print-preview-size" role="group" aria-label="Lyrics and chord text size">
-          <span className="print-preview-control-label">Text size</span>
-          <button
-            type="button"
-            className="print-preview-size__button"
-            aria-label="Decrease printed lyrics size"
-            disabled={lyricsSize <= 7}
-            onClick={() => setLyricsSize(size => Math.max(7, size - 1))}
-          >A−</button>
-          <output className="print-preview-size__value" aria-live="polite">{lyricsSize} pt</output>
-          <button
-            type="button"
-            className="print-preview-size__button"
-            aria-label="Increase printed lyrics size"
-            disabled={lyricsSize >= 14}
-            onClick={() => setLyricsSize(size => Math.min(14, size + 1))}
-          >A+</button>
-        </div>
-        <div className="print-preview-colors" role="group" aria-label="Chord color">
-          <span className="print-preview-control-label">Chord color</span>
-          {PRINT_CHORD_COLORS.map(color => (
-            <button
-              key={color.id}
-              type="button"
-              className={`print-preview-color${chordColorId === color.id ? ' is-selected' : ''}`}
-              aria-pressed={chordColorId === color.id}
-              onClick={() => setChordColorId(color.id)}
-            >
-              <span aria-hidden="true" style={{ backgroundColor: color.value }} />
-              {color.label}
-            </button>
-          ))}
-        </div>
+    <main ref={rootRef} className="print-lineup-root" style={{ ...previewStyle, '--print-column-count': columnCount } as CSSProperties}>
+      <LyricsScrollDock
+        mode="print"
+        size={lyricsSize}
+        setSize={setLyricsSize}
+        chordColor={chordColorId}
+        setChordColor={setChordColorId}
+      />
+      <div className="no-print print-preview-page-nav" aria-label="Print preview pages">
+        <button type="button" className="btn-secondary" disabled={selectedPage === 0} onClick={() => setPreviewPageIndex(index => Math.max(0, index - 1))}>
+          ← Previous page
+        </button>
+        <output aria-live="polite">Page {selectedPage + 1} of {pageCount}</output>
+        <button type="button" className="btn-secondary" disabled={selectedPage >= pageCount - 1} onClick={() => setPreviewPageIndex(index => Math.min(pageCount - 1, index + 1))}>
+          Next page →
+        </button>
       </div>
-      <section className="print-lineup-cover">
+      <section className={`print-lineup-cover${selectedPage !== 0 ? ' print-preview-page-hidden' : ''}`}>
         <header className="print-lineup-cover__header">
           <img src="/logo.jpg" alt="Full Gospel Faith Temple logo" />
           <div className="print-lineup-cover__identity">
@@ -440,22 +604,29 @@ export default function PrintLineup() {
       </section>
 
       <section className="print-lineup-lyrics">
-        <h2 className="print-lineup-lyrics__title">Songs and Chords</h2>
-        <div className="print-lineup-lyrics__columns">
-          {lineup.sections.map(section => (
-            <section key={section.id || section.section_name} className="print-lineup-category">
-              <h3>{section.section_name}</h3>
-              {section.songs.map(song => (
-                <PrintSongLyrics
-                  key={song.id || song.song_id}
-                  lineupSong={song}
-                  fullSong={songsById[song.song_id]}
-                />
-              ))}
-            </section>
-          ))}
-        </div>
+        {pageLayouts.map((page, pageIndex) => (
+          <section
+            key={`lyrics-page-${pageIndex}`}
+            className={`print-lyrics-page${selectedPage !== pageIndex + 1 ? ' print-preview-page-hidden' : ''}${pageIndex < pageLayouts.length - 1 ? ' has-following-page' : ''}`}
+          >
+            {pageIndex === 0 && <h2 className="print-lineup-lyrics__title">Songs and Chords</h2>}
+            <div className={`print-page-columns${page.columns.length < 2 || page.columns[1].length === 0 ? ' has-one-column' : ''}`}>
+              {page.columns.map((column, columnIndex) => column.length > 0 ? (
+                <div key={`page-${pageIndex}-column-${columnIndex}`} className="print-page-column">
+                  {column.map(renderFlowBlock)}
+                </div>
+              ) : null)}
+            </div>
+            <div className="no-print print-preview-page-caption">Page {pageIndex + 2}</div>
+          </section>
+        ))}
       </section>
+
+      <div className="no-print print-page-measure" aria-hidden="true">
+        <div ref={measureColumnRef} className="print-page-column print-page-measure__column">
+          {flowBlocks.map((_, index) => renderFlowBlock(index))}
+        </div>
+      </div>
 
       <div className="no-print print-lineup-actions">
         <button onClick={() => window.print()} className="btn-primary">

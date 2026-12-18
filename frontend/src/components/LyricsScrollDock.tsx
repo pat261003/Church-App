@@ -15,6 +15,7 @@ function readPosition() {
 }
 
 export default function LyricsScrollDock({
+  mode = 'lyrics',
   autoScroll,
   scrollSpeed,
   setAutoScroll,
@@ -24,15 +25,17 @@ export default function LyricsScrollDock({
   chordColor,
   setChordColor,
 }: {
-  autoScroll: boolean;
-  scrollSpeed: number;
-  setAutoScroll: Dispatch<SetStateAction<boolean>>;
-  setScrollSpeed: Dispatch<SetStateAction<number>>;
+  mode?: 'lyrics' | 'print';
+  autoScroll?: boolean;
+  scrollSpeed?: number;
+  setAutoScroll?: Dispatch<SetStateAction<boolean>>;
+  setScrollSpeed?: Dispatch<SetStateAction<number>>;
   size: number;
   setSize: (size: number) => void;
   chordColor: ChordColor;
   setChordColor: (color: ChordColor) => void;
 }) {
+  const printMode = mode === 'print';
   const [open, setOpen] = useState(false);
   const [activity, setActivity] = useState(0);
   const [position, setPosition] = useState(readPosition);
@@ -68,9 +71,8 @@ export default function LyricsScrollDock({
   }, [position]);
 
   useEffect(() => {
-    if (!open) return;
     const clampPosition = () => {
-      const height = dockRef.current?.getBoundingClientRect().height || 160;
+      const height = dockRef.current?.getBoundingClientRect().height || 76;
       const { min, max } = getVerticalBounds(height);
       setPosition(current => Math.max(min, Math.min(max, current)));
     };
@@ -101,6 +103,7 @@ export default function LyricsScrollDock({
     const moveDrag = (event: globalThis.PointerEvent) => {
       const slider = speedSliderRef.current;
       if (slider?.pointerId === event.pointerId) {
+        if (!setScrollSpeed) return;
         event.preventDefault();
         const fraction = Math.max(0, Math.min(1, (event.clientX - slider.left) / slider.width));
         setScrollSpeed(Math.max(1, Math.min(75, Math.round(1 + fraction * 74))));
@@ -158,6 +161,7 @@ export default function LyricsScrollDock({
   }
 
   function startSpeedSlider(event: PointerEvent<HTMLInputElement>) {
+    if (!setScrollSpeed) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     speedSliderRef.current = { pointerId: event.pointerId, left: bounds.left, width: bounds.width };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -166,11 +170,11 @@ export default function LyricsScrollDock({
   }
 
   function decreaseSpeed() {
-    setScrollSpeed(previous => Math.max(1, previous > 10 ? previous - 5 : previous - 1));
+    setScrollSpeed?.(previous => Math.max(1, previous > 10 ? previous - 5 : previous - 1));
   }
 
   function increaseSpeed() {
-    setScrollSpeed(previous => Math.min(75, previous + 5));
+    setScrollSpeed?.(previous => Math.min(75, previous + 5));
   }
 
   const style = { '--scroll-dock-y': `${position}%` } as CSSProperties;
@@ -181,7 +185,7 @@ export default function LyricsScrollDock({
       className={`no-print floating-scroll-dock${open ? ' is-open' : ''}${dragging ? ' is-dragging' : ''}`}
       style={style}
       role="group"
-      aria-label="Lyrics and auto-scroll controls"
+      aria-label={printMode ? 'Print preview controls' : 'Lyrics and auto-scroll controls'}
       onPointerDown={startDrag}
       onPointerUp={markActive}
       onClickCapture={event => {
@@ -194,25 +198,37 @@ export default function LyricsScrollDock({
       {open ? (
         <>
           <div className="floating-scroll-dock__top">
-            <span className="floating-scroll-dock__title">Lyrics</span>
-            <button type="button" className="floating-scroll-hide" onClick={() => setOpen(false)} aria-label="Hide lyrics controls" title="Hide lyrics controls">×</button>
+            <span className="floating-scroll-dock__title">{printMode ? 'Print' : 'Lyrics'}</span>
+            <button type="button" className="floating-scroll-hide" onClick={() => setOpen(false)} aria-label={printMode ? 'Hide print controls' : 'Hide lyrics controls'} title={printMode ? 'Hide print controls' : 'Hide lyrics controls'}>×</button>
           </div>
           <ChordColorControl color={chordColor} onChange={setChordColor} />
-          <LyricsTextSizeControl size={size} onChange={setSize} />
-          <div className="floating-scroll-playback" role="group" aria-label="Auto-scroll">
-            <div className="floating-scroll-actions">
-              <button type="button" onClick={decreaseSpeed} aria-label="Decrease scroll speed" title="Slower">−</button>
-              <button type="button" className="floating-scroll-play" onClick={() => setAutoScroll(value => !value)} aria-label={autoScroll ? 'Pause auto scroll' : 'Start auto scroll'} title={autoScroll ? 'Pause auto scroll' : 'Start auto scroll'}>
-                {autoScroll ? 'Ⅱ' : '▶'}
-              </button>
-              <button type="button" onClick={increaseSpeed} aria-label="Increase scroll speed" title="Faster">+</button>
+          {printMode ? (
+            <div className="lyrics-text-size-control" role="group" aria-label="Printed lyrics text size">
+              <div className="lyrics-text-size-label"><span>Text size</span><output aria-live="polite">{size} pt</output></div>
+              <div className="lyrics-text-size-stepper">
+                <button type="button" aria-label="Make printed text smaller" title="Make printed text smaller" disabled={size <= 7} onClick={() => setSize(Math.max(7, size - 1))}>A−</button>
+                <button type="button" aria-label="Make printed text larger" title="Make printed text larger" disabled={size >= 14} onClick={() => setSize(Math.min(14, size + 1))}>A+</button>
+              </div>
             </div>
-            <label className="floating-scroll-speed" aria-live="polite"><strong>{scrollSpeed} px/s</strong><input type="range" min="1" max="75" step="1" value={scrollSpeed} onPointerDown={startSpeedSlider} onChange={event => setScrollSpeed(Number(event.target.value))} aria-label="Auto-scroll speed" /></label>
-          </div>
+          ) : (
+            <>
+              <LyricsTextSizeControl size={size} onChange={setSize} />
+              <div className="floating-scroll-playback" role="group" aria-label="Auto-scroll">
+                <div className="floating-scroll-actions">
+                  <button type="button" onClick={decreaseSpeed} aria-label="Decrease scroll speed" title="Slower">−</button>
+                  <button type="button" className="floating-scroll-play" onClick={() => setAutoScroll?.(value => !value)} aria-label={autoScroll ? 'Pause auto scroll' : 'Start auto scroll'} title={autoScroll ? 'Pause auto scroll' : 'Start auto scroll'}>
+                    {autoScroll ? 'Ⅱ' : '▶'}
+                  </button>
+                  <button type="button" onClick={increaseSpeed} aria-label="Increase scroll speed" title="Faster">+</button>
+                </div>
+                <label className="floating-scroll-speed" aria-live="polite"><strong>{scrollSpeed} px/s</strong><input type="range" min="1" max="75" step="1" value={scrollSpeed} onPointerDown={startSpeedSlider} onChange={event => setScrollSpeed?.(Number(event.target.value))} aria-label="Auto-scroll speed" /></label>
+              </div>
+            </>
+          )}
         </>
       ) : (
-        <button type="button" className="floating-scroll-reveal" onClick={() => { setOpen(true); markActive(); }} aria-expanded="false" aria-label="Show lyrics and scroll controls" title="Show lyrics and scroll controls">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m7 7 5-5 5 5M12 2v20m-5-5 5 5 5-5" /></svg><span>Controls</span>
+        <button type="button" className="floating-scroll-reveal" onClick={() => { setOpen(true); markActive(); }} aria-expanded="false" aria-label={printMode ? 'Show print controls' : 'Show lyrics and scroll controls'} title={printMode ? 'Show print controls' : 'Show lyrics and scroll controls'}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="m7 7 5-5 5 5M12 2v20m-5-5 5 5 5-5" /></svg><span>{printMode ? 'Print' : 'Controls'}</span>
         </button>
       )}
     </div>
