@@ -567,25 +567,60 @@ function SledRace({
   }
 
   const raceEntries = race?.racers || entries;
-  const racerOrder = race?.order || entries.map((_, index) => index);
-  const racerColumns = isCompactViewport ? 2 : 3;
-  const racerRowPitch = isCompactViewport ? 22 : 28;
-  const racerColumnStagger = isCompactViewport ? 10 : 11;
-  const racerRowCount = Math.ceil(racerOrder.length / racerColumns);
-  const racerUnitHeight = isCompactViewport ? 92 : 121;
-  const raceSceneHeight = Math.max(360, 75 + Math.max(0, racerRowCount - 1) * racerRowPitch + (racerColumns - 1) * racerColumnStagger + racerUnitHeight);
   const raceFinishPercent = isCompactViewport ? 68 : 84;
   const raceFinishPosition = `${raceFinishPercent}%`;
   const raceSpriteWidth = isCompactViewport ? 90 : 140;
   const measuredSceneWidth = raceSceneWidth || window.innerWidth;
   const racerSafeFinishPercent = Math.max(0, raceFinishPercent - ((raceSpriteWidth + 12) / measuredSceneWidth) * 100);
+  const racerUnitHeight = isCompactViewport ? 112 : 138;
+  const middleColumns = isCompactViewport ? 2 : 3;
+  const middleRowPitch = isCompactViewport ? 22 : 28;
+  const sideRowPitch = isCompactViewport ? 112 : 136;
+  const middleColumnStagger = isCompactViewport ? 10 : 11;
+  const racerPlacements: Array<{ racerIndex: number; pace: RacerPace; row: number; column: number; top: number; startLeft: number }> = [];
+  const paceGroups: RacerPace[] = race ? ['slow', 'middle', 'fast'] : ['middle'];
+  const leftStarts = isCompactViewport ? [16, 18, 19.5, 17, 20] : [10, 12.5, 15, 11, 14];
+  const centerStarts = isCompactViewport ? [22, 28] : [25, 34, 43];
+  const rightStarts = isCompactViewport ? [33, 36, 38, 34.5, 37] : [53, 58, 63, 55, 60];
+  const nameTagWidth = isCompactViewport ? 160 : 250;
+  const minimumNameStartLeft = Math.max(0, ((nameTagWidth - raceSpriteWidth + 8) / measuredSceneWidth) * 100);
+
+  paceGroups.forEach(pace => {
+    const group = race
+      ? race.order.filter(racerIndex => race.paces[racerIndex] === pace)
+      : entries.map((_, racerIndex) => racerIndex);
+    const columns = pace === 'middle' ? middleColumns : 1;
+    const rowPitch = pace === 'middle' ? middleRowPitch : sideRowPitch;
+    const starts = pace === 'slow' ? leftStarts : pace === 'fast' ? rightStarts : centerStarts;
+
+    group.forEach((racerIndex, groupIndex) => {
+      const column = groupIndex % columns;
+      const row = Math.floor(groupIndex / columns);
+      const preferredStartLeft = Math.max(
+        starts[column % starts.length] + (pace === 'middle' && row % 2 ? 1 : 0),
+        minimumNameStartLeft,
+      );
+      const startLeft = Math.min(preferredStartLeft, Math.max(2, racerSafeFinishPercent - 1));
+      racerPlacements.push({
+        racerIndex,
+        pace,
+        row,
+        column,
+        top: 45 + row * rowPitch + (pace === 'middle' ? column * middleColumnStagger : 0),
+        startLeft,
+      });
+    });
+  });
+
+  const lastRacerBottom = racerPlacements.reduce((bottom, placement) => Math.max(bottom, placement.top + racerUnitHeight), 0);
+  const raceSceneHeight = Math.max(360, lastRacerBottom + 16);
 
   return (
     <div className={`sled-race-card min-w-0 w-full flex flex-col gap-4${isRaceFullView ? ' is-full-view' : ''}`}>
       <div className="sled-race-heading">
         <div className="min-w-0">
           <h2 className="font-bold text-primary">Sled race</h2>
-          <p className="text-sm text-gray-500 mt-1">Fast racers line up above, steady racers in the middle, and slow racers below. Longer races can have slips and comebacks.</p>
+          <p className="text-sm text-gray-500 mt-1">Pick a race length and watch the whole field race to the finish. Longer races can have slips and comebacks.</p>
         </div>
         <label className="sled-race-duration">
           <span>Race length</span>
@@ -646,15 +681,10 @@ function SledRace({
           </div>
           <div className="sled-race-finish" role="img" aria-label="Finish line"><span>FINISH</span></div>
           <div className="sled-race-runners">
-            {racerOrder.map((racerIndex, displayIndex) => {
+            {racerPlacements.map(({ racerIndex, pace, top, startLeft }) => {
               const entry = raceEntries[racerIndex];
-              const column = displayIndex % racerColumns;
-              const row = Math.floor(displayIndex / racerColumns);
               const isWinner = Boolean(winner && race?.winnerIndex === racerIndex);
-              const preferredStartLeft = (isCompactViewport ? 8 : 12) + column * (isCompactViewport ? 17 : 13) + (row % 2 ? 2 : 0);
-              const startLeft = Math.min(preferredStartLeft, Math.max(2, racerSafeFinishPercent - 8));
               const targetLeft = startLeft + (racerSafeFinishPercent - startLeft) * (race?.finishProgress[racerIndex] ?? 0.92);
-              const pace = race?.paces[racerIndex] || 'middle';
               const stunt = race?.stunts[racerIndex] || 'normal';
               const comebackHoldLeft = startLeft + (racerSafeFinishPercent - startLeft) * 0.12;
               const comebackSprintLeft = startLeft + (racerSafeFinishPercent - startLeft) * 0.84;
@@ -663,7 +693,7 @@ function SledRace({
                 <div
                   key={`runner-${race?.id ?? 'ready'}-${racerIndex}`}
                   className={`sled-racer-runner pace-${pace} race-stunt-${stunt}${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}${isWinner ? ' is-winner' : ''}`}
-                  aria-label={`${entry}, ${pace} pace${stunt !== 'normal' ? `, ${stunt} racer` : ''}${isWinner ? ', race winner' : ''}`}
+                  aria-label={`${entry}${stunt !== 'normal' ? `, ${stunt} racer` : ''}${isWinner ? ', race winner' : ''}`}
                   onAnimationStart={event => {
                     const isRaceAnimation = event.animationName === 'sled-race-run' || event.animationName === 'sled-race-comeback';
                     if (event.target !== event.currentTarget || !isRaceAnimation || !race || race.phase !== 'racing' || race.winnerIndex !== racerIndex || race.startedAt !== null) return;
@@ -684,7 +714,7 @@ function SledRace({
                     '--race-runner-end': race?.winnerIndex === racerIndex
                       ? 'calc(var(--race-finish-x) + var(--race-finish-overrun))'
                       : `${targetLeft}%`,
-                    top: `${45 + row * racerRowPitch + column * racerColumnStagger}px`,
+                    top: `${top}px`,
                     ...(race ? {
                       animationDuration: `${race.durations[racerIndex]}ms`,
                       '--race-duration': `${race.durations[racerIndex]}ms`,
@@ -692,10 +722,7 @@ function SledRace({
                     } : {}),
                   } as CSSProperties}
                 >
-                  <span className="sled-race-name-tag" title={entry}>
-                    <span className={`sled-racer-pace-badge pace-${pace}`}>{pace === 'middle' ? 'MID' : pace.toUpperCase()}</span>
-                    <span className="sled-race-name-text">{entry}</span>
-                  </span>
+                  <span className="sled-race-name-tag" title={entry}>{entry}</span>
                   <SledIllustration />
                 </div>
               );
