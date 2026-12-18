@@ -154,7 +154,7 @@ html {
 .chord-sheet__anchor { position: absolute; bottom: .06em; z-index: 1; font-family: inherit; font-weight: inherit; white-space: nowrap; }
 .chord-sheet__chord { box-sizing: border-box; display: inline-block; width: max-content; max-width: none; padding: 0 .02em; border: 1px solid currentColor; border-radius: .2em; background: var(--chord-chip-bg, #eef2f7); color: var(--chord-ink, #31549c); font-family: Arial, Helvetica, sans-serif; font-size: .76em; font-weight: 500; line-height: 1.2; white-space: nowrap; vertical-align: top; }
 .chord-sheet__chord-only { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .7em; padding: .18em 0 .28em; }
-.chord-sheet__lyric-row { min-height: 1.45em; line-height: 1.45; font-weight: 500; -webkit-text-stroke: .08px currentColor; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chord-sheet__lyric-row { min-height: 1.45em; line-height: 1.45; font-weight: 500; -webkit-text-stroke: .2px currentColor; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chord-sheet[data-chord-color='original'], .player-preview[data-chord-color='original'] { --chord-ink: #31549c; --chord-chip-bg: #edf2ff; }
 .chord-sheet[data-chord-color='sky'], .player-preview[data-chord-color='sky'] { --chord-ink: #0369a1; --chord-chip-bg: #e0f2fe; }
 .chord-sheet[data-chord-color='rose'], .player-preview[data-chord-color='rose'] { --chord-ink: #be185d; --chord-chip-bg: #fce7f3; }
@@ -589,7 +589,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 .print-song-notes, .print-song-link, .print-no-lyrics { margin: 5px 0; color: #53617a; font-size: 12px; overflow-wrap: anywhere; }
 .print-song-section { margin: 0; break-inside: avoid; }
 .print-song-section h4 { display: inline-block; margin: 0 0 5px; padding: 3px 6px; border-radius: 3px; background: #edf1f7; color: #263a63; font-size: 11px; font-weight: 700; letter-spacing: .025em; text-transform: uppercase; }
-.print-song-lines { color: #172033; font: 500 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace; -webkit-text-stroke: 0.12px currentColor; overflow-wrap: anywhere; }
+.print-song-lines { color: #172033; font: 500 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace; -webkit-text-stroke: 0.2px currentColor; overflow-wrap: anywhere; }
 .print-chord-lyric-pair { position: relative; min-height: 1.2em; white-space: pre-wrap; }
 .print-chord-row { position: relative; height: 1.18em; color: var(--print-chord-color, #164a9c); font-weight: 700; }
 .print-chord-row > span { position: absolute; bottom: 0; font-family: inherit; font-weight: inherit; white-space: nowrap; }
@@ -896,7 +896,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
   .print-song-lines {
     color: #172033;
     font: 500 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace;
-    -webkit-text-stroke: 0.12px currentColor;
+    -webkit-text-stroke: 0.2px currentColor;
     overflow-wrap: anywhere;
   }
   .print-chord-lyric-pair {
