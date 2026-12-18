@@ -152,7 +152,7 @@ html {
 .chord-sheet__anchored-line { position: relative; max-width: 100%; margin-bottom: .16em; white-space: pre-wrap; }
 .chord-sheet__chord-track { position: relative; height: 1.38em; color: var(--chord-ink, #31549c); font-family: inherit; font-weight: 500; line-height: 1; }
 .chord-sheet__anchor { position: absolute; bottom: .06em; z-index: 1; font-family: inherit; font-weight: inherit; white-space: nowrap; }
-.chord-sheet__chord { box-sizing: border-box; display: inline-block; width: max-content; max-width: none; padding: 0 .18em; border: 1px solid currentColor; border-radius: .24em; background: var(--chord-chip-bg, #eef2f7); color: var(--chord-ink, #31549c); font-family: Arial, Helvetica, sans-serif; font-size: .82em; font-weight: 500; line-height: 1.2; white-space: nowrap; vertical-align: top; }
+.chord-sheet__chord { box-sizing: border-box; display: inline-block; width: max-content; max-width: none; padding: 0 .02em; border: 1px solid currentColor; border-radius: .2em; background: var(--chord-chip-bg, #eef2f7); color: var(--chord-ink, #31549c); font-family: Arial, Helvetica, sans-serif; font-size: .76em; font-weight: 500; line-height: 1.2; white-space: nowrap; vertical-align: top; }
 .chord-sheet__chord-only { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .7em; padding: .18em 0 .28em; }
 .chord-sheet__lyric-row { min-height: 1.45em; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chord-sheet[data-chord-color='original'], .player-preview[data-chord-color='original'] { --chord-ink: #31549c; --chord-chip-bg: #edf2ff; }

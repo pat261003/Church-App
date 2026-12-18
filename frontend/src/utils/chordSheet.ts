@@ -99,11 +99,16 @@ export function stackChordAnchors(anchors: ChordAnchor[]) {
   const rowEnds: number[] = [];
 
   anchors.forEach(anchor => {
-    const freeRow = rowEnds.findIndex(end => end + 1 <= anchor.column);
+    // Chord chips use a proportional font and compact padding, so their width
+    // is shorter than the lyric character count (especially single-letter
+    // chords). Avoid stacking short chords just because their anchors are one
+    // character apart.
+    const labelWidth = Math.max(0.82, anchor.chord.length * 0.7 + 0.16);
+    const freeRow = rowEnds.findIndex(end => end + 0.05 <= anchor.column);
     const rowIndex = freeRow < 0 ? rows.length : freeRow;
     if (!rows[rowIndex]) rows.push([]);
     rows[rowIndex].push(anchor);
-    rowEnds[rowIndex] = anchor.column + anchor.chord.length;
+    rowEnds[rowIndex] = anchor.column + labelWidth;
   });
 
   return rows;
