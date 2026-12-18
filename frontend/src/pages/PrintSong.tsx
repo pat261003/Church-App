@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { fetchSong } from '../api/songs';
 import type { Song } from '../types';
 import LyricsScrollDock from '../components/LyricsScrollDock';
@@ -44,6 +44,8 @@ function PrintSongHeading({ song, displayKey }: { song: Song; displayKey: string
 
 export default function PrintSong() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const requestedKey = searchParams.get('key') || '';
   const [song, setSong] = useState<Song | null>(null);
   const [loading, setLoading] = useState(true);
   const [lyricsSize, setLyricsSize] = useState(10);
@@ -53,7 +55,7 @@ export default function PrintSong() {
   const printed = useRef(false);
   const rootRef = useRef<HTMLElement>(null);
   const measureColumnRef = useRef<HTMLDivElement>(null);
-  const displayKey = song?.current_key || song?.original_key || '';
+  const displayKey = requestedKey || song?.current_key || song?.original_key || '';
   const previewColumnWidth = (PRINT_PAGE_WIDTH_PX - PRINT_PAGE_PADDING_PX * 2 - PRINT_COLUMN_GAP_PX) / PRINT_COLUMN_COUNT;
   const chordCharacterWidth = lyricsSize * (96 / 72) * 0.6;
   const maxChordLineChars = Math.max(12, Math.floor(previewColumnWidth / chordCharacterWidth) - 1);

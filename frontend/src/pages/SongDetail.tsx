@@ -11,6 +11,7 @@ import type { ChordColor } from '../utils/useChordColor';
 import useChordColor from '../utils/useChordColor';
 import { fetchLineup } from '../api/lineups';
 import LoadingSpinner from '../components/LoadingSpinner';
+import PrintChoiceDialog from '../components/PrintChoiceDialog';
 import useLyricsTextSize from '../utils/useLyricsTextSize';
 
 const SWIPE_DISTANCE = 70;
@@ -111,6 +112,7 @@ export default function SongDetail() {
   const [lyricsTextSize, setLyricsTextSize] = useLyricsTextSize();
   const [chordColor, setChordColor] = useChordColor();
   const [pendingSwipeTitle, setPendingSwipeTitle] = useState('');
+  const [showPrintChoice, setShowPrintChoice] = useState(false);
   const [lyricsDisplayMode, setLyricsDisplayMode] = useState<LyricsDisplayMode>('chords');
 
   const lyricsRef = useRef<HTMLDivElement | null>(null);
@@ -219,6 +221,14 @@ export default function SongDetail() {
     navigate('/songs');
   }
 
+  function handlePrint() {
+    if (fromLineup) {
+      setShowPrintChoice(true);
+      return;
+    }
+    window.print();
+  }
+
   if (loading && pendingSwipeTitle) {
     return (
       <>
@@ -296,6 +306,20 @@ export default function SongDetail() {
 
   return (
     <>
+      {showPrintChoice && fromLineup && id && (
+        <PrintChoiceDialog
+          songTitle={song.title}
+          onClose={() => setShowPrintChoice(false)}
+          onPrintSong={() => {
+            setShowPrintChoice(false);
+            navigate(`/print/song/${id}?key=${encodeURIComponent(currentKey || song.original_key)}`);
+          }}
+          onPrintLineup={() => {
+            setShowPrintChoice(false);
+            navigate(`/print/lineup/${fromLineup}`);
+          }}
+        />
+      )}
       <div className="flex flex-col gap-6 max-w-2xl mx-auto">
         {fullscreen && <LyricsPlayer initialSong={song} initialKey={currentKey} entries={songList.map(item => ({ id: item.id, key: item.current_key }))} initialIndex={currentSongIndex} onClose={() => setFullscreen(false)} onKeyChange={setCurrentKey} textSize={lyricsTextSize} setTextSize={setLyricsTextSize} chordColor={chordColor} setChordColor={setChordColor} scrollSpeed={scrollSpeed} setScrollSpeed={setScrollSpeed} />}
         <button className="btn-primary no-print" onClick={() => { setAutoScroll(false); setFullscreen(true); }}>Fullscreen lyrics</button>
@@ -334,7 +358,7 @@ export default function SongDetail() {
                 Edit
               </Link>
 
-              <button onClick={() => window.print()} className="btn-secondary text-xs">
+              <button onClick={handlePrint} className="btn-secondary text-xs">
                 Print
               </button>
 

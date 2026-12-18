@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { fetchLineup } from '../api/lineups';
 import { fetchSong } from '../api/songs';
@@ -9,6 +9,7 @@ import ChordSheet from '../components/ChordSheet';
 import LyricsScrollDock from '../components/LyricsScrollDock';
 import KeyTransposeControl from '../components/KeyTransposeControl';
 import LoadingSpinner from '../components/LoadingSpinner';
+import PrintChoiceDialog from '../components/PrintChoiceDialog';
 import { formatDatePH } from '../utils/csv';
 import useLyricsTextSize from '../utils/useLyricsTextSize';
 import useChordColor from '../utils/useChordColor';
@@ -126,6 +127,7 @@ function LyricsSection({
 export default function LineupDetail() {
   const [fullscreen, setFullscreen] = useState(false);
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
 
   const [lineup, setLineup] = useState<ServiceLineup | null>(null);
   const [loading, setLoading] = useState(true);
@@ -141,6 +143,7 @@ export default function LineupDetail() {
   const [scrollSpeed, setScrollSpeed] = useState(35);
   const [lyricsTextSize, setLyricsTextSize] = useLyricsTextSize();
   const [chordColor, setChordColor] = useChordColor();
+  const [showPrintChoice, setShowPrintChoice] = useState(false);
 
   const lyricsRef = useRef<HTMLDivElement | null>(null);
   const shouldJumpToLyricsRef = useRef(false);
@@ -296,8 +299,32 @@ export default function LineupDetail() {
     setCurrentKey(leaderKey);
   }
 
+  function handlePrint() {
+    if (singingMode && activeLineupSong && activeSongDetail) {
+      setShowPrintChoice(true);
+      return;
+    }
+    if (!lineup) return;
+    navigate(`/print/lineup/${lineup.id}`);
+  }
+
   return (
     <>
+      {showPrintChoice && activeLineupSong && activeSongDetail && (
+        <PrintChoiceDialog
+          songTitle={activeLineupSong.song.title || activeSongDetail.title || 'Untitled song'}
+          onClose={() => setShowPrintChoice(false)}
+          onPrintSong={() => {
+            setShowPrintChoice(false);
+            const key = currentKey || activeLineupSong.song.key_override || activeSongDetail.current_key || activeSongDetail.original_key || '';
+            navigate(`/print/song/${activeLineupSong.song.song_id}?key=${encodeURIComponent(key)}`);
+          }}
+          onPrintLineup={() => {
+            setShowPrintChoice(false);
+            navigate(`/print/lineup/${lineup.id}`);
+          }}
+        />
+      )}
       {fullscreen && activeSongDetail && <LyricsPlayer initialSong={activeSongDetail} initialKey={currentKey} entries={lineupSongs.map(item => ({ id: item.song.song_id, key: item.song.key_override }))} initialIndex={activeSongIndex} onClose={() => setFullscreen(false)} onKeyChange={setCurrentKey} textSize={lyricsTextSize} setTextSize={setLyricsTextSize} chordColor={chordColor} setChordColor={setChordColor} scrollSpeed={scrollSpeed} setScrollSpeed={setScrollSpeed} />}
       <div className="max-w-3xl mx-auto flex flex-col gap-5">
         {singingMode && activeSongDetail && !loadingSong && <button className="btn-primary no-print" onClick={() => { setAutoScroll(false); setFullscreen(true); }}>Fullscreen lyrics / Musician preview</button>}
@@ -326,9 +353,9 @@ export default function LineupDetail() {
                 Edit
               </Link>
 
-              <Link to={`/print/lineup/${lineup.id}`} className="btn-secondary text-xs">
+              <button type="button" onClick={handlePrint} className="btn-secondary text-xs">
                 Print
-              </Link>
+              </button>
 
               {lineupSongs.length > 0 && (
                 <button
