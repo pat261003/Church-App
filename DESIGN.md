@@ -35,7 +35,7 @@ Runtime source of truth: CSS variables in frontend/src/index.css; Tailwind maps 
 Navy identifies navigation and primary actions. White working surfaces sit above a cool pale background. Muted text must remain readable; borders distinguish inputs from cards. Red is reserved for destructive actions and errors.
 
 ## Typography
-Inter/system sans for application text, at medium weight for body readability; headings and form labels use stronger weights. Bold Arial labels make chord names easy to distinguish, while aligned lyric rows stay monospace. Forms use at least 16px input text on phones to avoid focus zoom. Long titles wrap instead of being lost to ellipses.
+Inter/system sans for application text, at medium weight for body readability; headings and form labels use stronger weights. Regular Arial labels keep chord names clear without appearing heavy, while aligned lyric rows stay monospace at their normal weight. Forms use at least 16px input text on phones to avoid focus zoom. Long titles wrap instead of being lost to ellipses.
 
 ## Layout
 Centered 72rem shell; narrower existing forms remain narrow. Mobile and tablet navigation below 1024px uses a compact header, a vertical menu, and a five-destination bottom bar. The mobile theme control sits beside the menu button. Detail pages hide the bottom bar after inactivity and provide a clear reveal action. Safe-area-aware shared bottom offsets keep floating controls above navigation. Add/edit flows use centered desktop dialogs and full-screen phone/tablet dialogs with a fixed title/close row and sticky save actions. Tables own horizontal scrolling, never the entire page. Minimum target 44px for buttons.

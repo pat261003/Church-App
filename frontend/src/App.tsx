@@ -45,15 +45,18 @@ function AppContent() {
     ? { ...location, pathname: formBackground, key: `${location.key}-background` }
     : location;
   const isFullWidthPage = location.pathname === '/' || location.pathname === '/wheel';
+  const isPrintPage = location.pathname.startsWith('/print/');
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className={`min-h-screen flex flex-col${isPrintPage ? ' app-shell--print' : ''}`}>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Navbar />
 
       <main id="main-content" tabIndex={-1}
         className={
-          isFullWidthPage
+          isPrintPage
+            ? 'app-main app-main--print'
+            : isFullWidthPage
             ? 'app-main app-main--wide'
             : 'app-main'
         }
