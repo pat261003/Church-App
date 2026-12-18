@@ -355,10 +355,14 @@ function SledIllustration() {
   );
 }
 
+type RacerPace = 'slow' | 'middle' | 'fast';
+
 type RaceState = {
   id: number;
   racers: string[];
-  winnerIndex: number | null;
+  winnerIndex: number;
+  paces: RacerPace[];
+  finishProgress: number[];
   durations: number[];
   durationMs: number;
   phase: 'racing' | 'finished';
@@ -430,7 +434,7 @@ function SledRace({
   useEffect(() => {
     if (!race || race.phase !== 'racing') return;
     const winningDuration = Math.min(...race.durations);
-    const fallbackWinnerIndex = race.durations.indexOf(winningDuration);
+    const fallbackWinnerIndex = race.winnerIndex;
     const finishAt = Date.now() + winningDuration;
     const countdownInterval = window.setInterval(() => {
       const left = Math.max(0, finishAt - Date.now());
@@ -452,12 +456,36 @@ function SledRace({
     onRaceRunningChangeRef.current(true);
     setWinner('');
     finishedRaceIdRef.current = null;
-    const durations = entries.map(() => durationMs * (0.88 + Math.random() * 0.24));
+    const shuffledRacers = entries.map((_, index) => index);
+    for (let index = shuffledRacers.length - 1; index > 0; index -= 1) {
+      const randomIndex = Math.floor(Math.random() * (index + 1));
+      [shuffledRacers[index], shuffledRacers[randomIndex]] = [shuffledRacers[randomIndex], shuffledRacers[index]];
+    }
+    const fastCount = Math.max(1, Math.ceil(entries.length * 0.2));
+    const middleCount = Math.max(1, Math.ceil(entries.length * 0.35));
+    const paces: RacerPace[] = entries.map(() => 'slow');
+    shuffledRacers.slice(0, fastCount).forEach(index => { paces[index] = 'fast'; });
+    shuffledRacers.slice(fastCount, fastCount + middleCount).forEach(index => { paces[index] = 'middle'; });
+    const durations = paces.map(pace => {
+      if (pace === 'fast') return durationMs * (0.94 + Math.random() * 0.42);
+      if (pace === 'middle') return durationMs * (1.55 + Math.random() * 0.5);
+      return durationMs * (2.4 + Math.random() * 1.0);
+    });
+    const finishProgress = paces.map(pace => {
+      if (pace === 'fast') return 0.87 + Math.random() * 0.1;
+      if (pace === 'middle') return 0.52 + Math.random() * 0.25;
+      return 0.24 + Math.random() * 0.27;
+    });
+    const winnerIndex = shuffledRacers
+      .slice(0, fastCount)
+      .reduce((fastest, index) => durations[index] < durations[fastest] ? index : fastest);
     setRemainingSeconds(Math.ceil(Math.min(...durations) / 1000));
     setRace({
       id: raceId,
       racers: [...entries],
-      winnerIndex: null,
+      winnerIndex,
+      paces,
+      finishProgress,
       durationMs,
       phase: 'racing',
       durations,
@@ -471,7 +499,8 @@ function SledRace({
   const racerRowCount = Math.ceil(raceEntries.length / racerColumns);
   const racerUnitHeight = isCompactViewport ? 92 : 121;
   const raceSceneHeight = Math.max(360, 75 + Math.max(0, racerRowCount - 1) * racerRowPitch + (racerColumns - 1) * racerColumnStagger + racerUnitHeight);
-  const raceFinishPosition = isCompactViewport ? '66%' : '54%';
+  const raceFinishPercent = isCompactViewport ? 68 : 84;
+  const raceFinishPosition = `${raceFinishPercent}%`;
 
   return (
     <div className={`sled-race-card min-w-0 w-full flex flex-col gap-4${isRaceFullView ? ' is-full-view' : ''}`}>
@@ -520,7 +549,8 @@ function SledRace({
           style={{
             height: `${raceSceneHeight}px`,
             '--race-finish-x': raceFinishPosition,
-            '--race-finish-overrun': isCompactViewport ? '14px' : '24px',
+            '--race-finish-overrun': isCompactViewport ? '20px' : '24px',
+            '--race-sled-width': isCompactViewport ? '90px' : '140px',
           } as CSSProperties}
         >
           <span className="sled-race-sun" aria-hidden="true" />
@@ -541,24 +571,30 @@ function SledRace({
               const column = index % racerColumns;
               const row = Math.floor(index / racerColumns);
               const isWinner = Boolean(winner && race?.winnerIndex === index);
+              const startLeft = (isCompactViewport ? 20 : 12) + column * (isCompactViewport ? 16 : 13) + (row % 2 ? 2 : 0);
+              const targetLeft = startLeft + (raceFinishPercent - startLeft) * (race?.finishProgress[index] ?? 0.92);
+              const pace = race?.paces[index] || 'slow';
 
               return (
                 <div
                   key={`runner-${race?.id ?? 'ready'}-${index}`}
-                  className={`sled-racer-runner${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}${isWinner ? ' is-winner' : ''}`}
+                  className={`sled-racer-runner pace-${pace}${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}${isWinner ? ' is-winner' : ''}`}
                   aria-label={`${entry}${isWinner ? ', race winner' : ''}`}
                   onAnimationEnd={event => {
-                    if (event.target !== event.currentTarget || event.animationName !== 'sled-race-run' || !race || race.phase !== 'racing') return;
+                    if (event.target !== event.currentTarget || event.animationName !== 'sled-race-run' || !race || race.phase !== 'racing' || race.winnerIndex !== index) return;
                     finishRaceRef.current(race, index);
                   }}
                   style={{
-                    left: `${1.5 + column * (isCompactViewport ? 18 : 13) + (row % 2 ? 2 : 0)}%`,
+                    left: `${startLeft}%`,
+                    '--race-runner-end': race?.winnerIndex === index
+                      ? 'calc(var(--race-finish-x) + var(--race-finish-overrun))'
+                      : `${targetLeft}%`,
                     top: `${45 + row * racerRowPitch + column * racerColumnStagger}px`,
                     ...(race ? {
                       animationDuration: `${race.durations[index]}ms`,
                       animationPlayState: race.phase === 'finished' ? 'paused' as const : 'running' as const,
                     } : {}),
-                  }}
+                  } as CSSProperties}
                 >
                   <span className="sled-race-name-tag" title={entry}>{entry}</span>
                   <SledIllustration />
