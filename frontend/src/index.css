@@ -547,7 +547,6 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 /* Lineup print preview mirrors an A4 page and adapts to narrower screens. */
 .print-lineup-root { position: relative; box-sizing: border-box; container-type: inline-size; width: min(100%, 210mm); max-width: 210mm; margin: clamp(12px, 2.5vw, 24px) auto; padding: 0; color: #172033; }
 .print-lineup-cover, .print-lyrics-page { box-sizing: border-box; width: 100%; min-height: 141.4cqw; margin: 0 0 clamp(16px, 2.5vw, 24px); padding: clamp(14px, 3.6cqw, 7.62mm); border: 1px solid #d6deeb; border-radius: 10px; background: #fff; box-shadow: 0 10px 24px #0b195714; }
-.print-preview-page-hidden { display: none !important; }
 .print-lineup-cover__header { display: grid; grid-template-columns: 90px minmax(0, 1fr) 90px; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 2px solid #142453; }
 .print-lineup-cover__header img { grid-column: 1; width: 90px; height: 90px; object-fit: contain; }
 .print-lineup-cover__identity { grid-column: 2; min-width: 0; text-align: center; }
@@ -597,9 +596,6 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 .print-lyric-spacer { height: .55em; }
 .print-page-measure { position: absolute; z-index: -1; top: 0; left: -10000px; width: 1px; height: auto; overflow: visible; visibility: hidden; }
 .print-page-measure__column { width: 354px; }
-.print-preview-page-nav { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 10px; margin: 0 0 12px; }
-.print-preview-page-nav > :last-child { justify-self: end; }
-.print-preview-page-nav output { color: #40516d; font-size: 13px; font-weight: 750; white-space: nowrap; }
 .print-preview-page-caption { margin-top: 10px; color: #63718a; font-size: 11px; text-align: right; }
 .print-lineup-actions { display: flex; justify-content: center; gap: 12px; margin-top: 24px; }
 @media (max-width: 680px) {
@@ -609,8 +605,6 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
   .print-lineup-cover__identity h1 { font-size: 20px; }
   .print-lineup-cover__identity h2 { font-size: 16px; }
   .print-page-columns { grid-template-columns: minmax(0, 1fr); }
-  .print-preview-page-nav { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 6px; }
-  .print-preview-page-nav button { min-width: 0; min-height: 44px; padding-inline: 7px; font-size: 12px; }
   .print-lineup-actions { flex-direction: column; }
 }
 
@@ -683,8 +677,6 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     padding: 0 !important;
   }
 
-  .print-preview-page-hidden { display: block !important; }
-  .print-preview-page-nav,
   .print-preview-page-caption,
   .print-page-measure { display: none !important; }
 

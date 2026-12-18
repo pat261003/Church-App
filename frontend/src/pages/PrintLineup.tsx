@@ -200,7 +200,7 @@ function renderChordLyrics(content: string) {
     let nextOpenColumn = 0;
     const chordAnchors = row.chords.map(anchor => {
       const column = Math.max(anchor.column, nextOpenColumn);
-      nextOpenColumn = column + anchor.chord.length + (row.lyric ? 1 : 3);
+      nextOpenColumn = column + anchor.chord.length + (row.lyric ? 2 : 4);
       return { ...anchor, column };
     });
     const chordOnlyRow = chordAnchors.length > 0 && !row.lyric;
@@ -210,7 +210,7 @@ function renderChordLyrics(content: string) {
         {chordAnchors.length > 0 && (
           <div className={`print-chord-row${chordOnlyRow ? ' print-chord-row--standalone' : ''}`} aria-label={`Chords: ${chordAnchors.map(anchor => anchor.chord).join(', ')}`}>
             {chordAnchors.map((anchor, chordIndex) => (
-              <span key={`${anchor.chord}-${chordIndex}`} style={chordOnlyRow ? undefined : { left: `${anchor.column * 0.6}em` }}>
+              <span key={`${anchor.chord}-${chordIndex}`} style={chordOnlyRow ? undefined : { left: `${anchor.column}ch` }}>
                 {anchor.chord}
               </span>
             ))}
@@ -408,11 +408,10 @@ export default function PrintLineup() {
   const [lineup, setLineup] = useState<ServiceLineup | null>(null);
   const [songsById, setSongsById] = useState<Record<string, Song>>({});
   const [loading, setLoading] = useState(true);
-  const [lyricsSize, setLyricsSize] = useState(9);
+  const [lyricsSize, setLyricsSize] = useState(10);
   const [chordColorId, setChordColorId] = useState<ChordColor>('original');
   const [columnCount, setColumnCount] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 680px)').matches ? 1 : 2);
   const [pageLayouts, setPageLayouts] = useState<PrintPageLayout[]>([]);
-  const [previewPageIndex, setPreviewPageIndex] = useState(0);
   const [rootWidth, setRootWidth] = useState(0);
   const rootRef = useRef<HTMLElement>(null);
   const measureColumnRef = useRef<HTMLDivElement>(null);
@@ -511,10 +510,6 @@ export default function PrintLineup() {
     setPageLayouts(paginatePrintBlocks(flowBlocks, heights, columnCount, printableHeight - 44, printableHeight));
   }, [flowBlocks, lyricsSize, columnCount, rootWidth]);
 
-  useEffect(() => {
-    setPreviewPageIndex(index => Math.min(index, pageLayouts.length));
-  }, [pageLayouts.length]);
-
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -533,9 +528,6 @@ export default function PrintLineup() {
     '--print-chord-color': selectedChordColor.value,
     '--print-chord-outline': selectedChordColor.outline,
   } as CSSProperties;
-  const pageCount = pageLayouts.length + 1;
-  const selectedPage = Math.min(previewPageIndex, pageCount - 1);
-
   const renderFlowBlock = (index: number) => (
     <div key={flowBlocks[index].key} className="print-flow-block" data-flow-index={index}>
       {flowBlocks[index].content}
@@ -551,16 +543,7 @@ export default function PrintLineup() {
         chordColor={chordColorId}
         setChordColor={setChordColorId}
       />
-      <div className="no-print print-preview-page-nav" aria-label="Print preview pages">
-        <button type="button" className="btn-secondary" disabled={selectedPage === 0} onClick={() => setPreviewPageIndex(index => Math.max(0, index - 1))}>
-          ← Previous page
-        </button>
-        <output aria-live="polite">Page {selectedPage + 1} of {pageCount}</output>
-        <button type="button" className="btn-secondary" disabled={selectedPage >= pageCount - 1} onClick={() => setPreviewPageIndex(index => Math.min(pageCount - 1, index + 1))}>
-          Next page →
-        </button>
-      </div>
-      <section className={`print-lineup-cover${selectedPage !== 0 ? ' print-preview-page-hidden' : ''}`}>
+      <section className="print-lineup-cover">
         <header className="print-lineup-cover__header">
           <img src="/logo.jpg" alt="Full Gospel Faith Temple logo" />
           <div className="print-lineup-cover__identity">
@@ -607,7 +590,7 @@ export default function PrintLineup() {
         {pageLayouts.map((page, pageIndex) => (
           <section
             key={`lyrics-page-${pageIndex}`}
-            className={`print-lyrics-page${selectedPage !== pageIndex + 1 ? ' print-preview-page-hidden' : ''}${pageIndex < pageLayouts.length - 1 ? ' has-following-page' : ''}`}
+            className={`print-lyrics-page${pageIndex < pageLayouts.length - 1 ? ' has-following-page' : ''}`}
           >
             {pageIndex === 0 && <h2 className="print-lineup-lyrics__title">Songs and Chords</h2>}
             <div className={`print-page-columns${page.columns.length < 2 || page.columns[1].length === 0 ? ' has-one-column' : ''}`}>
