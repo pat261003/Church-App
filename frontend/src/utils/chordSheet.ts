@@ -111,13 +111,13 @@ export function stackChordAnchors(anchors: ChordAnchor[]) {
     // Reserve the visible outline width plus a small gap. If two short labels
     // nearly touch, move the later chip by a fraction of a lyric column;
     // larger collisions go on a separate row.
-    const labelWidth = Math.max(1.35, anchor.chord.length * 0.62 + 0.73);
-    const labelGap = 0.18;
+    const labelWidth = Math.max(1.5, anchor.chord.length * 0.62 + 0.88);
+    const labelGap = 0.12;
     let displayColumn = anchor.column;
     let rowIndex = rowEnds.findIndex((end, index) => {
       const previousAnchor = lastAnchors[index];
       const requiredNudge = end + labelGap - anchor.column;
-      return Boolean(previousAnchor && anchor.column > previousAnchor.column && requiredNudge > 0 && requiredNudge <= 0.65);
+      return Boolean(previousAnchor && anchor.column > previousAnchor.column && requiredNudge > 0 && requiredNudge <= 0.72);
     });
     if (rowIndex >= 0) displayColumn = rowEnds[rowIndex] + labelGap;
     else {
