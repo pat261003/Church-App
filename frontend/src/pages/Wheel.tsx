@@ -466,11 +466,12 @@ function SledRace({
 
   const raceEntries = race?.racers || entries;
   const racerColumns = isCompactViewport ? 2 : 3;
-  const racerRowPitch = isCompactViewport ? 25 : 34;
-  const racerColumnStagger = isCompactViewport ? 11 : 12;
+  const racerRowPitch = isCompactViewport ? 22 : 28;
+  const racerColumnStagger = isCompactViewport ? 10 : 11;
   const racerRowCount = Math.ceil(raceEntries.length / racerColumns);
-  const raceSceneHeight = Math.max(360, 117 + Math.max(0, racerRowCount - 1) * racerRowPitch + (racerColumns - 1) * racerColumnStagger);
-  const raceFinishPosition = isCompactViewport ? '68%' : '56%';
+  const racerUnitHeight = isCompactViewport ? 92 : 121;
+  const raceSceneHeight = Math.max(360, 75 + Math.max(0, racerRowCount - 1) * racerRowPitch + (racerColumns - 1) * racerColumnStagger + racerUnitHeight);
+  const raceFinishPosition = isCompactViewport ? '66%' : '54%';
 
   return (
     <div className={`sled-race-card min-w-0 w-full flex flex-col gap-4${isRaceFullView ? ' is-full-view' : ''}`}>
@@ -507,7 +508,7 @@ function SledRace({
         </div>
       </div>
 
-      {winner && <div className="sled-race-winner" role="status" aria-live="polite"><span className="sled-race-winner__flag" aria-hidden="true">🏁</span><span className="sled-race-winner__copy"><small>THE WINNER IS</small><strong>{winner}</strong></span><span className="sled-race-winner__trophy" aria-hidden="true">🏆</span></div>}
+      {winner && <div className="sled-race-winner" role="status" aria-live="polite"><span className="sled-race-winner__flag" aria-hidden="true">🏁</span><span className="sled-race-winner__copy"><small>FIRST ACROSS THE FINISH LINE</small><strong>{winner}</strong></span><span className="sled-race-winner__trophy" aria-hidden="true">🏆</span></div>}
 
       {entries.length < 2 ? (
         <p className="sled-race-empty">Load attendees from the attendance tab or add at least two names in Entries to start.</p>
@@ -519,7 +520,7 @@ function SledRace({
           style={{
             height: `${raceSceneHeight}px`,
             '--race-finish-x': raceFinishPosition,
-            '--race-sled-width': isCompactViewport ? '40px' : '68px',
+            '--race-finish-overrun': isCompactViewport ? '14px' : '24px',
           } as CSSProperties}
         >
           <span className="sled-race-sun" aria-hidden="true" />
@@ -551,7 +552,7 @@ function SledRace({
                     finishRaceRef.current(race, index);
                   }}
                   style={{
-                    left: `${1.5 + column * (isCompactViewport ? 22 : 13) + (row % 2 ? 2 : 0)}%`,
+                    left: `${1.5 + column * (isCompactViewport ? 18 : 13) + (row % 2 ? 2 : 0)}%`,
                     top: `${45 + row * racerRowPitch + column * racerColumnStagger}px`,
                     ...(race ? {
                       animationDuration: `${race.durations[index]}ms`,
@@ -559,7 +560,7 @@ function SledRace({
                     } : {}),
                   }}
                 >
-                  <span className="sled-race-name-tag" title={entry}>{entry}{isWinner && <strong>★</strong>}</span>
+                  <span className="sled-race-name-tag" title={entry}>{entry}</span>
                   <SledIllustration />
                 </div>
               );
