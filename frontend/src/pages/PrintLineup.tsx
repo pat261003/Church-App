@@ -486,7 +486,8 @@ export default function PrintLineup() {
   const previewColumnWidth = (PRINT_PAGE_WIDTH_PX - PRINT_PAGE_PADDING_PX * 2 - PRINT_COLUMN_GAP_PX) / PRINT_COLUMN_COUNT;
   const chordCharacterWidth = lyricsSize * (96 / 72) * 0.6;
   const maxChordLineChars = Math.max(12, Math.floor(previewColumnWidth / chordCharacterWidth) - 1);
-  const previewScale = Math.min(1, (rootWidth || PRINT_PAGE_WIDTH_PX) / PRINT_PAGE_WIDTH_PX);
+  const widthFitScale = Math.min(1, (rootWidth || PRINT_PAGE_WIDTH_PX) / PRINT_PAGE_WIDTH_PX);
+  const previewScale = widthFitScale < 1 ? widthFitScale * 0.9 : 1;
   const flowBlocks = useMemo(
     () => lineup ? buildPrintFlowBlocks(lineup, songsById, maxChordLineChars) : [],
     [lineup, songsById, maxChordLineChars]
@@ -596,7 +597,7 @@ export default function PrintLineup() {
   );
 
   return (
-    <main ref={rootRef} className="print-lineup-root" style={{ ...previewStyle, '--print-column-count': PRINT_COLUMN_COUNT, '--print-preview-scale': previewScale, '--print-preview-sheet-height': `${PRINT_PAGE_HEIGHT_PX * previewScale}px` } as CSSProperties}>
+    <main ref={rootRef} className="print-lineup-root" style={{ ...previewStyle, '--print-column-count': PRINT_COLUMN_COUNT, '--print-preview-scale': previewScale, '--print-preview-sheet-width': `${PRINT_PAGE_WIDTH_PX * previewScale}px`, '--print-preview-sheet-height': `${PRINT_PAGE_HEIGHT_PX * previewScale}px` } as CSSProperties}>
       <LyricsScrollDock
         mode="print"
         size={lyricsSize}

@@ -547,7 +547,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 /* Lineup print preview mirrors an A4 page and adapts to narrower screens. */
 .print-lineup-root { position: relative; box-sizing: border-box; container-type: inline-size; width: min(100%, 210mm); max-width: 210mm; margin: clamp(12px, 2.5vw, 24px) auto; padding: 0; color: #172033; }
 .print-page-viewport { position: relative; width: 100%; height: var(--print-preview-sheet-height, 1122px); margin: 0 0 clamp(16px, 2.5vw, 24px); }
-.print-page-sheet { position: absolute; top: 0; left: 0; box-sizing: border-box; container-type: inline-size; width: 210mm; height: 297mm; min-height: 297mm; margin: 0; padding: 7.62mm; transform: scale(var(--print-preview-scale, 1)); transform-origin: top left; border: 1px solid #d6deeb; border-radius: 10px; background: #fff; box-shadow: 0 10px 24px #0b195714; }
+.print-page-sheet { position: absolute; top: 0; left: calc((100% - var(--print-preview-sheet-width, 793px)) / 2); box-sizing: border-box; container-type: inline-size; width: 210mm; height: 297mm; min-height: 297mm; margin: 0; padding: 7.62mm; transform: scale(var(--print-preview-scale, 1)); transform-origin: top left; border: 1px solid #d6deeb; border-radius: 10px; background: #fff; box-shadow: 0 10px 24px #0b195714; }
 .print-lineup-cover__header { display: grid; grid-template-columns: 90px minmax(0, 1fr) 90px; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 2px solid #142453; }
 .print-lineup-cover__header img { grid-column: 1; width: 90px; height: 90px; object-fit: contain; }
 .print-lineup-cover__identity { grid-column: 2; min-width: 0; text-align: center; }
