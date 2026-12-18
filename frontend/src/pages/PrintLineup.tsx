@@ -160,57 +160,59 @@ function parseChordLine(line: string) {
   return chords;
 }
 
-function fitChordAnchors(anchors: PrintChordAnchor[], maxChars: number): PrintChordAnchor[][] {
-  if (anchors.length === 0) return [];
+function stackOverlappingChords(anchors: PrintChordAnchor[]) {
+  const rows: PrintChordAnchor[][] = [];
+  const rowEnds: number[] = [];
 
-  const availableChars = Math.max(12, maxChars);
-  const labelChars = anchors.reduce((total, anchor) => total + anchor.chord.length, 0);
+  anchors.forEach(anchor => {
+    const freeRow = rowEnds.findIndex(end => end + 1 <= anchor.column);
+    const rowIndex = freeRow < 0 ? rows.length : freeRow;
+    if (!rows[rowIndex]) rows.push([]);
+    rows[rowIndex].push(anchor);
+    rowEnds[rowIndex] = anchor.column + anchor.chord.length;
+  });
 
-  if (labelChars > availableChars) {
-    const rows: PrintChordAnchor[][] = [];
-    let current: PrintChordAnchor[] = [];
-    let currentWidth = 0;
+  return rows;
+}
 
-    anchors.forEach(anchor => {
-      const gap = current.length > 0 ? 2 : 0;
-      if (current.length > 0 && currentWidth + gap + anchor.chord.length > availableChars) {
-        rows.push(current);
-        current = [];
-        currentWidth = 0;
-      }
-      const nextGap = current.length > 0 ? 2 : 0;
-      const column = currentWidth + nextGap;
-      current.push({ ...anchor, column });
-      currentWidth = column + anchor.chord.length;
+function splitAnchoredLyric(lyric: string, anchors: PrintChordAnchor[], maxChars: number) {
+  if (!lyric.length) return [{ lyric, chords: anchors }];
+
+  const width = Math.max(12, maxChars);
+  const finalChordEnd = anchors.reduce((end, anchor) => Math.max(end, anchor.column + anchor.chord.length), lyric.length);
+  const alignedLyric = lyric.padEnd(finalChordEnd, ' ');
+  const pieces: Array<{ lyric: string; chords: PrintChordAnchor[] }> = [];
+  let start = 0;
+
+  while (start < alignedLyric.length) {
+    let end = Math.min(alignedLyric.length, start + width);
+    if (end < alignedLyric.length) {
+      const wordBreak = lyric.lastIndexOf(' ', end - 1);
+      if (wordBreak > start + Math.floor(width * 0.6)) end = wordBreak + 1;
+    }
+
+    // Keep each chord label wholly above the lyric characters it belongs to.
+    let crossingChord = anchors.find(anchor => anchor.column < end && anchor.column + anchor.chord.length > end);
+    while (crossingChord && crossingChord.column > start) {
+      end = crossingChord.column;
+      crossingChord = anchors.find(anchor => anchor.column < end && anchor.column + anchor.chord.length > end);
+    }
+    if (end <= start) end = Math.min(alignedLyric.length, start + width);
+
+    pieces.push({
+      lyric: alignedLyric.slice(start, end),
+      chords: anchors
+        .filter(anchor => anchor.column >= start && anchor.column < end)
+        .map(anchor => ({ ...anchor, column: anchor.column - start })),
     });
-
-    if (current.length > 0) rows.push(current);
-    return rows;
+    start = end;
   }
 
-  const rawGaps = anchors.map((anchor, index) => {
-    if (index === 0) return Math.max(0, anchor.column);
-    const previous = anchors[index - 1];
-    return Math.max(0, anchor.column - previous.column - previous.chord.length);
-  });
-  const totalGaps = rawGaps.reduce((total, gap) => total + gap, 0);
-  const availableGapChars = Math.max(0, availableChars - labelChars);
-  const gapScale = totalGaps > availableGapChars && totalGaps > 0
-    ? availableGapChars / totalGaps
-    : 1;
-
-  let nextColumn = 0;
-  const fitted = anchors.map((anchor, index) => {
-    const column = nextColumn + Math.floor(rawGaps[index] * gapScale);
-    nextColumn = column + anchor.chord.length;
-    return { ...anchor, column };
-  });
-
-  return [fitted];
+  return pieces;
 }
 
 function renderChordLyrics(content: string, maxChars: number) {
-  const lines = content.split('\n');
+  const lines = content.replace(/\r/g, '').replace(/\t/g, '    ').split('\n');
   const rows: Array<{ key: number; lyric: string; chords: PrintChordAnchor[]; spacer?: boolean }> = [];
 
   for (let index = 0; index < lines.length; index += 1) {
@@ -249,36 +251,35 @@ function renderChordLyrics(content: string, maxChars: number) {
     rows.push({ key: index, lyric: row.lyric, chords: row.chords });
   }
 
-  return rows.map(row => {
-    if (row.spacer) return <div key={row.key} className="print-lyric-spacer" aria-hidden="true" />;
+  return rows.flatMap(row => {
+    if (row.spacer) return [<div key={row.key} className="print-lyric-spacer" aria-hidden="true" />];
 
-    let nextOpenColumn = 0;
-    const chordAnchors = row.chords.map(anchor => {
-      const column = Math.max(anchor.column, nextOpenColumn);
-      nextOpenColumn = column + anchor.chord.length + (row.lyric ? 2 : 4);
-      return { ...anchor, column };
+    const orderedChords = row.chords.slice().sort((left, right) => left.column - right.column);
+    const visualRows = splitAnchoredLyric(row.lyric, orderedChords, maxChars);
+
+    return visualRows.map((visualRow, visualIndex) => {
+      const chordOnlyRow = visualRow.chords.length > 0 && !visualRow.lyric;
+      const chordRows = chordOnlyRow ? [visualRow.chords] : stackOverlappingChords(visualRow.chords);
+
+      return (
+        <div key={`${row.key}-${visualIndex}`} className={`print-chord-lyric-pair${chordOnlyRow ? ' is-chord-only' : ''}`}>
+          {chordRows.map((anchors, rowIndex) => (
+            <div
+              key={`${row.key}-${visualIndex}-chords-${rowIndex}`}
+              className={`print-chord-row${chordOnlyRow ? ' print-chord-row--standalone' : ''}`}
+              aria-label={`Chords: ${anchors.map(anchor => anchor.chord).join(', ')}`}
+            >
+              {anchors.map((anchor, chordIndex) => (
+                <span key={`${anchor.chord}-${chordIndex}`} style={chordOnlyRow ? undefined : { left: `${anchor.column}ch` }}>
+                  {anchor.chord}
+                </span>
+              ))}
+            </div>
+          ))}
+          {visualRow.lyric ? <div className="print-lyric-row">{visualRow.lyric}</div> : null}
+        </div>
+      );
     });
-    const chordOnlyRow = chordAnchors.length > 0 && !row.lyric;
-    const chordRows = chordOnlyRow ? [chordAnchors] : fitChordAnchors(chordAnchors, maxChars);
-
-    return (
-      <div key={row.key} className={`print-chord-lyric-pair${chordOnlyRow ? ' is-chord-only' : ''}`}>
-        {chordRows.map((anchors, rowIndex) => (
-          <div
-            key={`${row.key}-chords-${rowIndex}`}
-            className={`print-chord-row${chordOnlyRow ? ' print-chord-row--standalone' : ''}`}
-            aria-label={`Chords: ${anchors.map(anchor => anchor.chord).join(', ')}`}
-          >
-            {anchors.map((anchor, chordIndex) => (
-              <span key={`${anchor.chord}-${chordIndex}`} style={chordOnlyRow ? undefined : { left: `${anchor.column}ch` }}>
-                {anchor.chord}
-              </span>
-            ))}
-          </div>
-        ))}
-        {row.lyric ? <div className="print-lyric-row">{row.lyric}</div> : null}
-      </div>
-    );
   });
 }
 
