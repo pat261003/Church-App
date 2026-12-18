@@ -391,6 +391,7 @@ function SledRace({
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [isRaceFullView, setIsRaceFullView] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(() => window.innerWidth < 640);
+  const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight);
   const [raceSceneWidth, setRaceSceneWidth] = useState(0);
   const raceSceneRef = useRef<HTMLDivElement | null>(null);
   const raceIdRef = useRef(0);
@@ -415,7 +416,10 @@ function SledRace({
   };
 
   useEffect(() => {
-    const handleResize = () => setIsCompactViewport(window.innerWidth < 640);
+    const handleResize = () => {
+      setIsCompactViewport(window.innerWidth < 640);
+      setViewportHeight(window.innerHeight);
+    };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -528,15 +532,14 @@ function SledRace({
     const finishProgress = paces.map((pace, index) => {
       if (stunts[index] === 'comeback') return 1;
       if (stunts[index] === 'slip') return 0.84 + Math.random() * 0.12;
-      if (stunts[index] === 'slowpoke') return 0.1 + Math.random() * 0.08;
-      if (pace === 'fast') return 0.88 + Math.random() * 0.09;
+      if (stunts[index] === 'slowpoke') return 0.24 + Math.random() * 0.03;
+      if (pace === 'fast') return 0.96 + Math.random() * 0.015;
       if (pace === 'middle') return 0.55 + Math.random() * 0.2;
-      return 0.24 + Math.random() * 0.14;
+      return 0.3 + Math.random() * 0.04;
     });
     if (!comebackWins) {
-      winnerIndex = fastRacers
-        .filter(index => stunts[index] !== 'slip' && stunts[index] !== 'slowpoke')
-        .reduce((fastest, index) => finishProgress[index] > finishProgress[fastest] ? index : fastest, fastRacers[0]);
+      const eligibleFastRacers = fastRacers.filter(index => stunts[index] !== 'slip' && stunts[index] !== 'slowpoke');
+      winnerIndex = eligibleFastRacers[Math.floor(Math.random() * eligibleFastRacers.length)];
     }
     setRemainingSeconds(durationSeconds);
     setRace({
@@ -554,36 +557,91 @@ function SledRace({
   }
 
   const raceEntries = race?.racers || entries;
-  const racerOrder = race?.order || entries.map((_, index) => index);
+  const racerBaseOrder = race?.order || entries.map((_, index) => index);
   const raceFinishPercent = isCompactViewport ? 78 : 88;
   const raceFinishPosition = `${raceFinishPercent}%`;
   const raceSpriteWidth = isCompactViewport ? 90 : 140;
   const measuredSceneWidth = raceSceneWidth || window.innerWidth;
   const racerSafeFinishPercent = Math.max(0, raceFinishPercent - ((raceSpriteWidth + 12) / measuredSceneWidth) * 100);
-  const racerColumns = isCompactViewport ? 5 : 6;
-  const racerRowPitch = 18;
-  const racerColumnStagger = isCompactViewport ? 12 : 10;
-  const racerUnitHeight = isCompactViewport ? 100 : 126;
-  const racerRows = Math.ceil(racerOrder.length / racerColumns);
+  const middleOrder = race
+    ? race.order.filter(racerIndex => race.paces[racerIndex] === 'middle')
+    : racerBaseOrder;
+  const slowOrder = race ? race.order.filter(racerIndex => race.paces[racerIndex] === 'slow') : [];
+  const fastOrder = race ? race.order.filter(racerIndex => race.paces[racerIndex] === 'fast') : [];
+  const racerColumns = isCompactViewport ? 5 : Math.min(6, Math.max(5, Math.ceil(racerBaseOrder.length / 10)));
+  const racerUnitHeight = isCompactViewport ? 112 : 140;
+  const middleRowPitch = isCompactViewport ? 8 : 12;
+  const middleColumnStagger = isCompactViewport ? 5 : 8;
+  const middleRows = Math.ceil(middleOrder.length / racerColumns);
+  const specialLaneCount = isCompactViewport ? slowOrder.length + fastOrder.length : Math.max(slowOrder.length, fastOrder.length);
+  const specialRowPitch = isCompactViewport ? 42 : 18;
+  const packedFieldHeight = Math.max(330, 45 + Math.max(0, middleRows - 1) * middleRowPitch + (racerColumns - 1) * middleColumnStagger + racerUnitHeight + 12);
+  const compactSpecialHeight = race && specialLaneCount > 0
+    ? 45 + (specialLaneCount - 1) * specialRowPitch + racerUnitHeight + 12
+    : 0;
+  const desktopRaceSceneHeight = isRaceFullView
+    ? viewportHeight
+    : race
+      ? Math.min(700, Math.max(560, viewportHeight * 0.72))
+      : Math.min(620, Math.max(430, viewportHeight * 0.62));
+  const raceSceneHeight = isCompactViewport
+    ? Math.max(packedFieldHeight, compactSpecialHeight)
+    : Math.max(packedFieldHeight, desktopRaceSceneHeight);
+  const specialtyLanes = Math.max(slowOrder.length, fastOrder.length);
+  const specialtyRowPitch = isCompactViewport
+    ? specialRowPitch
+    : specialtyLanes > 1
+      ? (raceSceneHeight - 45 - racerUnitHeight - 12) / (specialtyLanes - 1)
+      : 18;
+  const specialtyFirstTop = !isCompactViewport && specialtyLanes <= 1
+    ? Math.max(45, (raceSceneHeight - racerUnitHeight) / 2)
+    : 45;
   const nameTagWidth = isCompactViewport
     ? Math.min(160, Math.max(130, window.innerWidth * 0.42))
     : Math.min(250, Math.max(160, window.innerWidth * 0.19));
   const minimumNameStartLeft = Math.max(0, ((nameTagWidth - raceSpriteWidth + 8) / measuredSceneWidth) * 100);
-  const racerPlacements = racerOrder.map((racerIndex, displayIndex) => {
+  const fastStartOffset = (nameTagWidth + 24) / measuredSceneWidth * 100;
+  const racerPlacements: Array<{ racerIndex: number; top: number; startLeft: number; pace: RacerPace; zIndex: number }> = [];
+
+  middleOrder.forEach((racerIndex, displayIndex) => {
     const column = displayIndex % racerColumns;
     const row = Math.floor(displayIndex / racerColumns);
-    const startLeft = Math.min(
-      minimumNameStartLeft + column * (isCompactViewport ? 3.2 : 3.5),
-      Math.max(2, racerSafeFinishPercent - 1),
-    );
-
-    return {
+    racerPlacements.push({
       racerIndex,
-      top: 45 + row * racerRowPitch + column * racerColumnStagger,
-      startLeft,
-    };
+      top: 45 + row * middleRowPitch + column * middleColumnStagger,
+      startLeft: Math.min(minimumNameStartLeft + column * (isCompactViewport ? 1.2 : 2), Math.max(2, racerSafeFinishPercent - 1)),
+      pace: 'middle',
+      zIndex: 2,
+    });
   });
-  const raceSceneHeight = Math.max(330, 45 + Math.max(0, racerRows - 1) * racerRowPitch + (racerColumns - 1) * racerColumnStagger + racerUnitHeight + 12);
+
+  const laneCount = Math.max(slowOrder.length, fastOrder.length);
+  for (let lane = 0; lane < laneCount; lane += 1) {
+    const slowRacer = slowOrder[lane];
+    const fastRacer = fastOrder[lane];
+    const mobileLaneIndex = lane * 2;
+    const top = specialtyFirstTop + lane * specialtyRowPitch;
+
+    if (slowRacer !== undefined) {
+      racerPlacements.push({
+        racerIndex: slowRacer,
+        top: isCompactViewport ? 45 + mobileLaneIndex * specialRowPitch : top,
+        startLeft: Math.min(minimumNameStartLeft + (isCompactViewport ? (mobileLaneIndex % 3) * 1.2 : 0), Math.max(2, racerSafeFinishPercent - 1)),
+        pace: 'slow',
+        zIndex: 8,
+      });
+    }
+
+    if (fastRacer !== undefined) {
+      racerPlacements.push({
+        racerIndex: fastRacer,
+        top: isCompactViewport ? 45 + (mobileLaneIndex + 1) * specialRowPitch : top,
+        startLeft: Math.min(minimumNameStartLeft + (isCompactViewport ? ((mobileLaneIndex + 1) % 3) * 1.2 : fastStartOffset), Math.max(2, racerSafeFinishPercent - 1)),
+        pace: 'fast',
+        zIndex: 8,
+      });
+    }
+  }
 
   return (
     <div className={`sled-race-card min-w-0 w-full flex flex-col gap-4${isRaceFullView ? ' is-full-view' : ''}`}>
@@ -620,7 +678,7 @@ function SledRace({
         </div>
       </div>
 
-      {winner && <div className="sled-race-winner" role="status" aria-live="polite"><span className="sled-race-winner__flag" aria-hidden="true">🏁</span><span className="sled-race-winner__copy"><small>FIRST ACROSS THE FINISH LINE</small><strong>{winner}</strong></span><span className="sled-race-winner__trophy" aria-hidden="true">🏆</span></div>}
+      {winner && <div className="sled-race-winner" role="status" aria-live="polite"><span className="sled-race-winner__flag" aria-hidden="true">🏁</span><span className="sled-race-winner__copy"><small>WINNER</small><strong>{winner}</strong></span><span className="sled-race-winner__trophy" aria-hidden="true">🏆</span></div>}
 
       {entries.length < 2 ? (
         <p className="sled-race-empty">Load attendees from the attendance tab or add at least two names in Entries to start.</p>
@@ -651,11 +709,11 @@ function SledRace({
           </div>
           <div className="sled-race-finish" role="img" aria-label="Finish line"><span>FINISH</span></div>
           <div className="sled-race-runners">
-            {racerPlacements.map(({ racerIndex, top, startLeft }) => {
+            {racerPlacements.map(({ racerIndex, pace, top, startLeft, zIndex }) => {
               const entry = raceEntries[racerIndex];
               const isWinner = Boolean(winner && race?.winnerIndex === racerIndex);
+              const isFinishRunner = race?.winnerIndex === racerIndex;
               const targetLeft = startLeft + (racerSafeFinishPercent - startLeft) * (race?.finishProgress[racerIndex] ?? 0.92);
-              const pace = race?.paces[racerIndex] || 'middle';
               const stunt = race?.stunts[racerIndex] || 'normal';
               const comebackHoldLeft = startLeft + (racerSafeFinishPercent - startLeft) * 0.12;
               const comebackSprintLeft = startLeft + (racerSafeFinishPercent - startLeft) * 0.84;
@@ -663,23 +721,25 @@ function SledRace({
               return (
                 <div
                   key={`runner-${race?.id ?? 'ready'}-${racerIndex}`}
-                  className={`sled-racer-runner pace-${pace} race-stunt-${stunt}${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}${isWinner ? ' is-winner' : ''}`}
+                  className={`sled-racer-runner pace-${pace} race-stunt-${stunt}${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}${isFinishRunner ? ' is-finish-runner' : ''}${isWinner ? ' is-winner' : ''}`}
                   aria-label={`${entry}${stunt !== 'normal' ? `, ${stunt} racer` : ''}${isWinner ? ', race winner' : ''}`}
                   onAnimationStart={event => {
-                    const isRaceAnimation = event.animationName === 'sled-race-run' || event.animationName === 'sled-race-comeback';
+                    const isRaceAnimation = event.animationName === 'sled-race-run' || event.animationName === 'sled-race-winner-run' || event.animationName === 'sled-race-comeback';
                     if (event.target !== event.currentTarget || !isRaceAnimation || !race || race.phase !== 'racing' || race.winnerIndex !== racerIndex || race.startedAt !== null) return;
                     setRace(current => current?.id === race.id && current.startedAt === null
                       ? { ...current, startedAt: Date.now() }
                       : current);
                   }}
                   onAnimationEnd={event => {
-                    const isFinishAnimation = event.animationName === 'sled-race-run' || event.animationName === 'sled-race-comeback';
+                    const isFinishAnimation = event.animationName === 'sled-race-run' || event.animationName === 'sled-race-winner-run' || event.animationName === 'sled-race-comeback';
                     if (event.target !== event.currentTarget || !isFinishAnimation || !race || race.phase !== 'racing' || race.winnerIndex !== racerIndex) return;
                     finishRaceRef.current(race, racerIndex);
                   }}
                   style={{
                     left: `${startLeft}%`,
+                    zIndex,
                     '--race-runner-start': `${startLeft}%`,
+                    '--race-runner-before-finish': 'calc(var(--race-finish-x) - var(--race-sled-width) - 1px)',
                     '--race-comeback-hold': `${comebackHoldLeft}%`,
                     '--race-comeback-sprint': `${comebackSprintLeft}%`,
                     '--race-runner-end': race?.winnerIndex === racerIndex

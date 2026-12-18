@@ -389,6 +389,7 @@ html[data-theme='dark'] .chord-color-choice--rose { background: #f9a8d4 !importa
 .sled-racer-runner.is-racing { animation-name: sled-race-run; animation-timing-function: cubic-bezier(.12, .7, .12, 1); animation-fill-mode: forwards; }
 .sled-racer-runner.is-racing.race-stunt-comeback { animation-name: sled-race-comeback; animation-timing-function: linear; }
 .sled-racer-runner.is-racing.race-stunt-slip { animation-name: sled-race-slip; animation-timing-function: linear; }
+.sled-racer-runner.is-racing.is-finish-runner:not(.race-stunt-comeback) { animation-name: sled-race-winner-run; animation-timing-function: linear; }
 .sled-racer-runner.is-winner { z-index: 8; }
 .sled-racer-runner.is-racing .sled-racer__art { animation: sled-bob 360ms ease-in-out infinite alternate; }
 .sled-racer-runner.is-finished .sled-racer__art, .sled-racer-runner.is-finished::before, .sled-racer-runner.is-finished::after { animation-play-state: paused; }
@@ -426,10 +427,16 @@ html[data-theme='dark'] .chord-color-choice--rose { background: #f9a8d4 !importa
 .sled-race-winner__copy small { color: #7a641f; font-size: 9px; font-weight: 900; letter-spacing: .16em; }
 .sled-race-winner__copy strong { max-width: 100%; color: #10204e; font-size: clamp(18px, 4vw, 25px); line-height: 1.12; overflow-wrap: anywhere; }
 @keyframes sled-race-run { to { left: var(--race-runner-end); } }
+@keyframes sled-race-winner-run {
+  0% { left: var(--race-runner-start); animation-timing-function: cubic-bezier(.12, .7, .12, 1); }
+  94% { left: var(--race-runner-before-finish); animation-timing-function: linear; }
+  100% { left: var(--race-runner-end); }
+}
 @keyframes sled-race-comeback {
   0% { left: var(--race-runner-start); transform: translateY(0) scale(.94); animation-timing-function: linear; }
   72% { left: var(--race-comeback-hold); transform: translateY(3px) scale(.94); animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
   88% { left: var(--race-comeback-sprint); transform: translateY(-13px) scale(1.08); animation-timing-function: cubic-bezier(.08, .82, .16, 1); }
+  94% { left: var(--race-runner-before-finish); transform: translateY(-4px) scale(1.06); animation-timing-function: linear; }
   100% { left: var(--race-runner-end); transform: translateY(0) scale(1.06); }
 }
 @keyframes sled-race-slip {
