@@ -589,7 +589,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 .print-song-notes, .print-song-link, .print-no-lyrics { margin: 5px 0; color: #53617a; font-size: 12px; overflow-wrap: anywhere; }
 .print-song-section { margin: 0; break-inside: avoid; }
 .print-song-section h4 { display: inline-block; margin: 0 0 5px; padding: 3px 6px; border-radius: 3px; background: #edf1f7; color: #263a63; font-size: 11px; font-weight: 700; letter-spacing: .025em; text-transform: uppercase; }
-.print-song-lines { color: #172033; font: 600 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace; overflow-wrap: anywhere; }
+.print-song-lines { color: #172033; font: 500 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace; -webkit-text-stroke: 0.07px currentColor; overflow-wrap: anywhere; }
 .print-chord-lyric-pair { position: relative; min-height: 1.2em; white-space: pre-wrap; }
 .print-chord-row { position: relative; height: 1.18em; color: var(--print-chord-color, #164a9c); font-weight: 700; }
 .print-chord-row span { position: absolute; bottom: 0; font-family: Arial, Helvetica, sans-serif; font-weight: 700; white-space: nowrap; color: var(--print-chord-color, #164a9c); background: #fff; outline: 1px solid var(--print-chord-outline, #b8c7df); border-radius: 2px; }
@@ -894,7 +894,8 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
   }
   .print-song-lines {
     color: #172033;
-    font: 600 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace;
+    font: 500 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace;
+    -webkit-text-stroke: 0.07px currentColor;
     overflow-wrap: anywhere;
   }
   .print-chord-lyric-pair {
