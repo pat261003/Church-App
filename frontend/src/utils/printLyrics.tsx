@@ -23,7 +23,9 @@ export function renderChordLyrics(content: string, maxChars: number, fromKey?: s
 
     return visualRows.map((visualRow, visualIndex) => {
       const chordOnlyRow = visualRow.chords.length > 0 && !visualRow.lyric.trim();
-      const chordRows = chordOnlyRow ? [visualRow.chords] : stackChordAnchors(visualRow.chords);
+      const chordRows = chordOnlyRow
+        ? [stackChordAnchors(visualRow.chords).flat()]
+        : stackChordAnchors(visualRow.chords);
 
       return (
         <div key={`${rowIndex}-${visualIndex}`} className={`print-chord-lyric-pair${chordOnlyRow ? ' is-chord-only' : ''}`}>
@@ -34,7 +36,7 @@ export function renderChordLyrics(content: string, maxChars: number, fromKey?: s
               aria-label={`Chords: ${chords.map(anchor => anchor.chord).join(', ')}`}
             >
               {chords.map((anchor, chordIndex) => (
-                <span key={`${anchor.chord}-${chordIndex}`} style={chordOnlyRow ? undefined : { left: `${anchor.column}ch` }}>
+                <span key={`${anchor.chord}-${chordIndex}`} style={chordOnlyRow ? undefined : { left: `${anchor.displayColumn}ch` }}>
                   <span className="print-chord-label">{anchor.chord}</span>
                 </span>
               ))}

@@ -11,6 +11,7 @@ export interface ChordSheetRow {
 }
 
 export type ChordAnchor = { chord: string; column: number };
+export type PositionedChordAnchor = ChordAnchor & { displayColumn: number };
 export type AnchoredLyricChunk = { lyric: string; chords: ChordAnchor[] };
 
 function isChordName(value: string) {
@@ -47,6 +48,8 @@ function getLegacyAnchors(chordLine: string, lyricLine: string) {
     // The chord line's character column is the source of truth. Snapping to
     // the start of a word shifts chords that intentionally land mid-word.
     const position = Math.max(0, Math.min(match.index ?? 0, lyricLine.length));
+    const previous = anchors[anchors.length - 1];
+    if (previous?.position === position && previous.chord === match[0]) continue;
     // Keep multiple chords at one lyric anchor. The renderer can stack them
     // without silently dropping a chord from the saved chart.
     anchors.push({ chord: match[0], position });
@@ -95,20 +98,36 @@ export function parseChordSheet(content: string): ChordSheetRow[] {
 }
 
 export function stackChordAnchors(anchors: ChordAnchor[]) {
-  const rows: ChordAnchor[][] = [];
+  const rows: PositionedChordAnchor[][] = [];
   const rowEnds: number[] = [];
+  const lastAnchors: PositionedChordAnchor[] = [];
+  const seen = new Set<string>();
 
   anchors.forEach(anchor => {
-    // Chord chips use a proportional font and compact padding, so their width
-    // is shorter than the lyric character count (especially single-letter
-    // chords). Avoid stacking short chords just because their anchors are one
-    // character apart.
-    const labelWidth = Math.max(0.82, anchor.chord.length * 0.7 + 0.16);
-    const freeRow = rowEnds.findIndex(end => end + 0.05 <= anchor.column);
-    const rowIndex = freeRow < 0 ? rows.length : freeRow;
+    const duplicateKey = `${anchor.column}\u0000${anchor.chord}`;
+    if (seen.has(duplicateKey)) return;
+    seen.add(duplicateKey);
+
+    // Use the compact visual label width rather than its raw character count.
+    // If two short labels barely touch, move the later chip by only a fraction
+    // of a lyric column; larger collisions go on a separate chord row.
+    const labelWidth = Math.max(0.82, anchor.chord.length * 0.7 + 0.36);
+    let displayColumn = anchor.column;
+    let rowIndex = rowEnds.findIndex((end, index) => {
+      const previousAnchor = lastAnchors[index];
+      const requiredNudge = end + 0.05 - anchor.column;
+      return Boolean(previousAnchor && anchor.column > previousAnchor.column && requiredNudge > 0 && requiredNudge <= 0.25);
+    });
+    if (rowIndex >= 0) displayColumn = rowEnds[rowIndex] + 0.05;
+    else {
+      rowIndex = rowEnds.findIndex(end => end + 0.05 <= anchor.column);
+      if (rowIndex < 0) rowIndex = rows.length;
+    }
     if (!rows[rowIndex]) rows.push([]);
-    rows[rowIndex].push(anchor);
-    rowEnds[rowIndex] = anchor.column + labelWidth;
+    const positionedAnchor = { ...anchor, displayColumn };
+    rows[rowIndex].push(positionedAnchor);
+    rowEnds[rowIndex] = displayColumn + labelWidth;
+    lastAnchors[rowIndex] = positionedAnchor;
   });
 
   return rows;

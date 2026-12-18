@@ -70,9 +70,10 @@ export default function ChordSheet({
 
         const chordOnly = !lyric.trim() && anchors.length > 0;
         if (chordOnly) {
+          const uniqueChords = stackChordAnchors(anchors).flat();
           return (
-            <div key={rowIndex} className="chord-sheet__chord-only" aria-label={`Chords: ${anchors.map(anchor => anchor.chord).join(', ')}`}>
-              {anchors.map((anchor, index) => <span key={`${anchor.chord}-${index}`} className="chord-sheet__chord">{anchor.chord}</span>)}
+            <div key={rowIndex} className="chord-sheet__chord-only" aria-label={`Chords: ${uniqueChords.map(anchor => anchor.chord).join(', ')}`}>
+              {uniqueChords.map((anchor, index) => <span key={`${anchor.chord}-${index}`} className="chord-sheet__chord">{anchor.chord}</span>)}
             </div>
           );
         }
@@ -84,7 +85,7 @@ export default function ChordSheet({
               {chordRows.map((chords, chordRowIndex) => (
                 <div key={chordRowIndex} className="chord-sheet__chord-track" aria-label={`Chords: ${chords.map(anchor => anchor.chord).join(', ')}`}>
                   {chords.map((anchor, index) => (
-                    <span key={`${anchor.chord}-${index}`} className="chord-sheet__anchor" style={{ left: `${anchor.column}ch` }}>
+                    <span key={`${anchor.chord}-${index}`} className="chord-sheet__anchor" style={{ left: `${anchor.displayColumn}ch` }}>
                       <span className="chord-sheet__chord">{anchor.chord}</span>
                     </span>
                   ))}
