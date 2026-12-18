@@ -147,22 +147,22 @@ html {
 }
 
 .chord-sheet { width: 100%; max-width: 100%; overflow-wrap: normal; word-break: normal; }
-.chord-sheet__line { display: flex; flex-wrap: wrap; align-items: flex-start; min-height: 1.55em; line-height: 1.45; }
-.chord-sheet__line.is-chord-only { column-gap: .55em; row-gap: .25em; padding-block: .1em; }
-.chord-sheet__piece { display: inline-flex; flex-direction: column; align-self: flex-start; min-width: 0; max-width: 100%; vertical-align: top; white-space: pre-wrap; overflow-wrap: normal; word-break: normal; }
-.chord-sheet__chord { box-sizing: border-box; display: block; width: max-content; max-width: 100%; height: 1.35em; min-height: 1.35em; flex: 0 0 auto; padding: 0 .18em; border: 1px solid currentColor; border-radius: .24em; background: var(--chord-chip-bg, #eef2f7); color: var(--chord-ink, #31549c); font-family: Arial, Helvetica, sans-serif; font-size: .82em; font-weight: 500; line-height: 1.15; white-space: nowrap; }
-.chord-sheet__chord.is-empty { border-color: transparent; background: transparent; }
-.chord-sheet__line.is-chord-only .chord-sheet__lyric { display: none; }
+.chord-sheet.has-chords { font-family: "Courier New", Courier, monospace; }
+.chord-sheet__plain-line { min-height: 1.45em; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chord-sheet__anchored-line { position: relative; max-width: 100%; margin-bottom: .16em; white-space: pre-wrap; }
+.chord-sheet__chord-track { position: relative; height: 1.38em; color: var(--chord-ink, #31549c); font-family: inherit; font-weight: 500; line-height: 1; }
+.chord-sheet__anchor { position: absolute; bottom: .06em; z-index: 1; font-family: inherit; font-weight: inherit; white-space: nowrap; }
+.chord-sheet__chord { box-sizing: border-box; display: inline-block; width: max-content; max-width: none; padding: 0 .18em; border: 1px solid currentColor; border-radius: .24em; background: var(--chord-chip-bg, #eef2f7); color: var(--chord-ink, #31549c); font-family: Arial, Helvetica, sans-serif; font-size: .82em; font-weight: 500; line-height: 1.2; white-space: nowrap; vertical-align: top; }
+.chord-sheet__chord-only { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .7em; padding: .18em 0 .28em; }
+.chord-sheet__lyric-row { min-height: 1.45em; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chord-sheet[data-chord-color='original'], .player-preview[data-chord-color='original'] { --chord-ink: #31549c; --chord-chip-bg: #edf2ff; }
 .chord-sheet[data-chord-color='sky'], .player-preview[data-chord-color='sky'] { --chord-ink: #0369a1; --chord-chip-bg: #e0f2fe; }
 .chord-sheet[data-chord-color='rose'], .player-preview[data-chord-color='rose'] { --chord-ink: #be185d; --chord-chip-bg: #fce7f3; }
 html[data-theme='dark'] .chord-sheet[data-chord-color='original'], html[data-theme='dark'] .player-preview[data-chord-color='original'] { --chord-ink: #fcd34d; --chord-chip-bg: #312b1e; }
 html[data-theme='dark'] .chord-sheet[data-chord-color='sky'], html[data-theme='dark'] .player-preview[data-chord-color='sky'] { --chord-ink: #7dd3fc; --chord-chip-bg: #123044; }
 html[data-theme='dark'] .chord-sheet[data-chord-color='rose'], html[data-theme='dark'] .player-preview[data-chord-color='rose'] { --chord-ink: #f9a8d4; --chord-chip-bg: #3b2432; }
-.chord-sheet__chord.is-empty { visibility: hidden; }
-.chord-sheet__lyric { display: block; min-width: 0; white-space: pre-wrap; overflow-wrap: normal; word-break: normal; line-height: 1.4; }
 .chord-sheet__blank { min-height: .85em; }
-.lyrics-player .chord-sheet__line { margin-bottom: .12em; }
+.lyrics-player .chord-sheet__anchored-line { margin-bottom: .12em; }
 .player-song-sheet { font-size: 1em; }
 
 /*
@@ -589,10 +589,11 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 .print-song-notes, .print-song-link, .print-no-lyrics { margin: 5px 0; color: #53617a; font-size: 12px; overflow-wrap: anywhere; }
 .print-song-section { margin: 0; break-inside: avoid; }
 .print-song-section h4 { display: inline-block; margin: 0 0 5px; padding: 3px 6px; border-radius: 3px; background: #edf1f7; color: #263a63; font-size: 11px; font-weight: 700; letter-spacing: .025em; text-transform: uppercase; }
-.print-song-lines { color: #172033; font: 500 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace; -webkit-text-stroke: 0.07px currentColor; overflow-wrap: anywhere; }
+.print-song-lines { color: #172033; font: 500 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace; -webkit-text-stroke: 0.12px currentColor; overflow-wrap: anywhere; }
 .print-chord-lyric-pair { position: relative; min-height: 1.2em; white-space: pre-wrap; }
 .print-chord-row { position: relative; height: 1.18em; color: var(--print-chord-color, #164a9c); font-weight: 700; }
-.print-chord-row span { position: absolute; bottom: 0; font-family: Arial, Helvetica, sans-serif; font-weight: 700; white-space: nowrap; color: var(--print-chord-color, #164a9c); background: #fff; outline: 1px solid var(--print-chord-outline, #b8c7df); border-radius: 2px; }
+.print-chord-row > span { position: absolute; bottom: 0; font-family: inherit; font-weight: inherit; white-space: nowrap; }
+.print-chord-label { display: inline-block; font-family: Arial, Helvetica, sans-serif; font-weight: 700; white-space: nowrap; color: var(--print-chord-color, #164a9c); background: #fff; outline: 1px solid var(--print-chord-outline, #b8c7df); border-radius: 2px; }
 .print-chord-lyric-pair.is-chord-only { min-height: 0; margin: .18em 0; }
 .print-chord-row--standalone { position: static; display: flex; height: auto; flex-wrap: wrap; align-items: center; gap: .25em .85em; padding: .12em 0; }
 .print-chord-row--standalone span { position: static; display: inline-block; flex: 0 0 auto; }
@@ -895,7 +896,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
   .print-song-lines {
     color: #172033;
     font: 500 var(--print-lyrics-size, 9pt)/1.18 "Courier New", monospace;
-    -webkit-text-stroke: 0.07px currentColor;
+    -webkit-text-stroke: 0.12px currentColor;
     overflow-wrap: anywhere;
   }
   .print-chord-lyric-pair {
@@ -908,9 +909,15 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     widows: 2;
   }
   .print-chord-row { position: relative; height: 1.18em; color: var(--print-chord-color, #164a9c); font-weight: 700; }
-  .print-chord-row span {
+  .print-chord-row > span {
     position: absolute;
     bottom: 0;
+    font-family: inherit;
+    font-weight: inherit;
+    white-space: nowrap;
+  }
+  .print-chord-label {
+    display: inline-block;
     font-family: Arial, Helvetica, sans-serif;
     font-weight: 700;
     white-space: nowrap;
@@ -921,7 +928,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
     border-radius: 1px;
   }
   .print-chord-row--standalone { position: static; display: flex; height: auto; flex-wrap: wrap; align-items: center; gap: 0.25em 0.85em; padding: 0.12em 0; }
-  .print-chord-row--standalone span { position: static; display: inline-block; flex: 0 0 auto; }
+  .print-chord-row--standalone > span { position: static; display: inline-block; flex: 0 0 auto; }
   .print-chord-lyric-pair.is-chord-only { min-height: 0; margin: 0.18em 0; }
   .print-lyric-row { min-height: 1.2em; white-space: pre-wrap; }
   .print-lyric-spacer { height: 0.55em; }

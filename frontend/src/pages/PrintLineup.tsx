@@ -12,7 +12,7 @@ import {
 import { formatDatePH } from '../utils/csv';
 import LyricsScrollDock from '../components/LyricsScrollDock';
 import type { ChordColor } from '../utils/useChordColor';
-import { renderChordLyrics, transposeSongContent } from '../utils/printLyrics';
+import { renderChordLyrics } from '../utils/printLyrics';
 import { paginatePrintBlocks, type PrintPageLayout } from '../utils/printPagination';
 
 const PRINT_PAGE_WIDTH_PX = (210 / 25.4) * 96;
@@ -80,15 +80,11 @@ function PrintSongSection({
 }) {
   const originalKey = fullSong?.original_key || lineupSong.original_key || getLeaderKey(lineupSong, fullSong);
   const leaderKey = getLeaderKey(lineupSong, fullSong);
-  const transposedContent = originalKey && leaderKey
-    ? transposeSongContent(section.content, originalKey, leaderKey)
-    : section.content;
-
   return (
     <section className="print-song-section">
       <h4>{section.section_type}</h4>
       <div className="print-song-lines">
-        {renderChordLyrics(transposedContent, maxChordLineChars)}
+        {renderChordLyrics(section.content, maxChordLineChars, originalKey, leaderKey)}
       </div>
     </section>
   );

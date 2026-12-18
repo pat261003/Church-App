@@ -10,6 +10,9 @@ export interface ChordSheetRow {
   blank: boolean;
 }
 
+export type ChordAnchor = { chord: string; column: number };
+export type AnchoredLyricChunk = { lyric: string; chords: ChordAnchor[] };
+
 function isChordName(value: string) {
   return /^[A-G](?:#|b)?(?:maj|min|m|dim|aug|sus|add|M)?[0-9]*(?:sus[0-9]*)?(?:add[0-9]*)?(?:[#b][0-9]+)*(?:\/[A-G](?:#|b)?)?$/.test(value);
 }
@@ -26,7 +29,9 @@ function parseInlineLine(line: string): ChordPiece[] {
   for (const match of matches) {
     const position = match.index ?? 0;
     const before = line.slice(cursor, position);
-    if (before || !chord) pieces.push({ chord, lyric: before });
+    // Keep an empty-lyric piece too when chords share an anchor, so no chord
+    // disappears from pasted or converted legacy notation.
+    pieces.push({ chord, lyric: before });
     chord = match[1];
     cursor = position + match[0].length;
   }
@@ -34,29 +39,17 @@ function parseInlineLine(line: string): ChordPiece[] {
   return pieces;
 }
 
-function snapToWordStart(line: string, rawPosition: number) {
-  const position = Math.max(0, Math.min(rawPosition, line.length));
-  if (position === line.length) return position;
-
-  if (/\s/.test(line[position])) {
-    const nextWord = line.slice(position).search(/\S/);
-    return nextWord < 0 ? line.length : position + nextWord;
-  }
-
-  let wordStart = position;
-  while (wordStart > 0 && !/\s/.test(line[wordStart - 1])) wordStart--;
-  return wordStart;
-}
-
 function getLegacyAnchors(chordLine: string, lyricLine: string) {
   const matches = [...chordLine.matchAll(/\S+/g)];
   const anchors: Array<{ chord: string; position: number }> = [];
 
   for (const match of matches) {
-    const position = snapToWordStart(lyricLine, match.index ?? 0);
-    const previous = anchors[anchors.length - 1];
-    if (previous?.position === position) previous.chord = match[0];
-    else anchors.push({ chord: match[0], position });
+    // The chord line's character column is the source of truth. Snapping to
+    // the start of a word shifts chords that intentionally land mid-word.
+    const position = Math.max(0, Math.min(match.index ?? 0, lyricLine.length));
+    // Keep multiple chords at one lyric anchor. The renderer can stack them
+    // without silently dropping a chord from the saved chart.
+    anchors.push({ chord: match[0], position });
   }
 
   return anchors;
@@ -78,7 +71,7 @@ function parseLegacyPair(chordLine: string, lyricLine: string): ChordPiece[] {
 }
 
 export function parseChordSheet(content: string): ChordSheetRow[] {
-  const lines = content.replace(/\r\n?/g, '\n').split('\n');
+  const lines = content.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').split('\n');
   const rows: ChordSheetRow[] = [];
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
@@ -99,6 +92,57 @@ export function parseChordSheet(content: string): ChordSheetRow[] {
     rows.push({ pieces: parseInlineLine(line), blank: false });
   }
   return rows;
+}
+
+export function stackChordAnchors(anchors: ChordAnchor[]) {
+  const rows: ChordAnchor[][] = [];
+  const rowEnds: number[] = [];
+
+  anchors.forEach(anchor => {
+    const freeRow = rowEnds.findIndex(end => end + 1 <= anchor.column);
+    const rowIndex = freeRow < 0 ? rows.length : freeRow;
+    if (!rows[rowIndex]) rows.push([]);
+    rows[rowIndex].push(anchor);
+    rowEnds[rowIndex] = anchor.column + anchor.chord.length;
+  });
+
+  return rows;
+}
+
+export function splitAnchoredLyric(lyric: string, anchors: ChordAnchor[], maxChars: number): AnchoredLyricChunk[] {
+  if (!lyric.length) return [{ lyric, chords: anchors }];
+
+  const width = Math.max(12, maxChars);
+  const finalChordEnd = anchors.reduce((end, anchor) => Math.max(end, anchor.column + anchor.chord.length), lyric.length);
+  const alignedLyric = lyric.padEnd(finalChordEnd, ' ');
+  const pieces: AnchoredLyricChunk[] = [];
+  let start = 0;
+
+  while (start < alignedLyric.length) {
+    let end = Math.min(alignedLyric.length, start + width);
+    if (end < alignedLyric.length) {
+      const wordBreak = lyric.lastIndexOf(' ', end - 1);
+      if (wordBreak > start + Math.floor(width * 0.6)) end = wordBreak + 1;
+    }
+
+    // Keep a complete chord label above its anchor when a line is wrapped.
+    let crossingChord = anchors.find(anchor => anchor.column < end && anchor.column + anchor.chord.length > end);
+    while (crossingChord && crossingChord.column > start) {
+      end = crossingChord.column;
+      crossingChord = anchors.find(anchor => anchor.column < end && anchor.column + anchor.chord.length > end);
+    }
+    if (end <= start) end = Math.min(alignedLyric.length, start + width);
+
+    pieces.push({
+      lyric: alignedLyric.slice(start, end),
+      chords: anchors
+        .filter(anchor => anchor.column >= start && anchor.column < end)
+        .map(anchor => ({ ...anchor, column: anchor.column - start })),
+    });
+    start = end;
+  }
+
+  return pieces;
 }
 
 export function extractChordNames(content: string) {

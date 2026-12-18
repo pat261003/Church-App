@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import { fetchSong } from '../api/songs';
 import type { Song } from '../types';
 import LyricsScrollDock from '../components/LyricsScrollDock';
-import { renderChordLyrics, transposeSongContent } from '../utils/printLyrics';
+import { renderChordLyrics } from '../utils/printLyrics';
 import { paginatePrintBlocks, type PrintPageLayout } from '../utils/printPagination';
 import type { ChordColor } from '../utils/useChordColor';
 
@@ -22,6 +22,7 @@ const PRINT_CHORD_COLORS = [
 type PrintSongBlock = {
   key: string;
   content: ReactNode;
+  keepWithNext?: boolean;
 };
 
 function PrintSongHeading({ song, displayKey }: { song: Song; displayKey: string }) {
@@ -64,17 +65,13 @@ export default function PrintSong() {
     }
 
     return song.sections.map((section, index) => {
-      const transposedContent = song.original_key && displayKey
-        ? transposeSongContent(section.content, song.original_key, displayKey)
-        : section.content;
-
       return {
         key: section.id || `${section.section_type}-${index}`,
         content: (
           <section className="print-song-section">
             <h4>{section.section_type}</h4>
             <div className="print-song-lines">
-              {renderChordLyrics(transposedContent, maxChordLineChars)}
+              {renderChordLyrics(section.content, maxChordLineChars, song.original_key, displayKey)}
             </div>
           </section>
         ),
