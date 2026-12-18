@@ -154,7 +154,7 @@ html {
 .chord-sheet__anchor { position: absolute; bottom: .06em; z-index: 1; font-family: inherit; font-weight: inherit; white-space: nowrap; }
 .chord-sheet__chord { box-sizing: border-box; display: inline-block; width: max-content; max-width: none; padding: 0 .02em; border: 1px solid currentColor; border-radius: .2em; background: var(--chord-chip-bg, #eef2f7); color: var(--chord-ink, #31549c); font-family: Arial, Helvetica, sans-serif; font-size: .76em; font-weight: 500; line-height: 1.2; white-space: nowrap; vertical-align: top; }
 .chord-sheet__chord-only { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .7em; padding: .18em 0 .28em; }
-.chord-sheet__lyric-row { min-height: 1.45em; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chord-sheet__lyric-row { min-height: 1.45em; line-height: 1.45; font-weight: 500; -webkit-text-stroke: .08px currentColor; white-space: pre-wrap; overflow-wrap: anywhere; }
 .chord-sheet[data-chord-color='original'], .player-preview[data-chord-color='original'] { --chord-ink: #31549c; --chord-chip-bg: #edf2ff; }
 .chord-sheet[data-chord-color='sky'], .player-preview[data-chord-color='sky'] { --chord-ink: #0369a1; --chord-chip-bg: #e0f2fe; }
 .chord-sheet[data-chord-color='rose'], .player-preview[data-chord-color='rose'] { --chord-ink: #be185d; --chord-chip-bg: #fce7f3; }
@@ -599,7 +599,7 @@ html[data-theme='dark'] .attendance-action-button--delete { color: #ffc3c7; }
 .print-chord-row--standalone span { position: static; display: inline-block; flex: 0 0 auto; }
 .print-lyric-row { min-height: 1.2em; white-space: pre-wrap; }
 .print-lyric-spacer { height: .55em; }
-.print-page-measure { position: absolute; z-index: -1; top: 0; left: -10000px; width: 210mm; height: auto; overflow: visible; visibility: hidden; container-type: inline-size; }
+.print-page-measure { position: fixed; z-index: -1; top: 0; left: -10000px; width: 210mm; height: 0; overflow: hidden; visibility: hidden; container-type: inline-size; }
 .print-page-measure__column { width: 354px; }
 .print-page-number { width: 100%; margin-top: auto; padding-top: 5px; border-top: 1px solid #d8dee8; color: #63718a; font-size: 11px; line-height: 1.2; text-align: right; }
 .print-lineup-actions { display: flex; justify-content: center; gap: 12px; margin-top: 24px; }
@@ -1036,6 +1036,8 @@ textarea { min-height: 160px; field-sizing: content; max-height: 60vh; overflow-
   .mobile-toggle, .mobile-menu, .mobile-nav, .mobile-nav-reveal { display: none; }
   .app-main { padding-top: 104px; }
   .app-main--wide { padding-top: 104px; }
+  .app-shell--print > .app-main--print { padding-bottom: 0; }
+  .app-shell--print .print-lineup-root { margin-bottom: 0; }
 }
 @media (max-width: 639px) {
   .app-main { padding: 24px 16px calc(var(--nav-clearance) + 28px); }
