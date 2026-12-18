@@ -356,8 +356,9 @@ function SledIllustration() {
 }
 
 type RaceState = {
+  id: number;
   racers: string[];
-  winnerIndex: number;
+  winnerIndex: number | null;
   durations: number[];
   durationMs: number;
   phase: 'racing' | 'finished';
@@ -381,11 +382,28 @@ function SledRace({
   const [race, setRace] = useState<RaceState | null>(null);
   const [winner, setWinner] = useState('');
   const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [isRaceFullView, setIsRaceFullView] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(() => window.innerWidth < 640);
+  const raceIdRef = useRef(0);
+  const finishedRaceIdRef = useRef<number | null>(null);
   const onWinnerRef = useRef(onWinner);
   onWinnerRef.current = onWinner;
   const onRaceRunningChangeRef = useRef(onRaceRunningChange);
   onRaceRunningChangeRef.current = onRaceRunningChange;
+
+  const finishRaceRef = useRef<(finishedRace: RaceState, winnerIndex: number) => void>(() => undefined);
+  finishRaceRef.current = (finishedRace, winnerIndex) => {
+    if (finishedRaceIdRef.current === finishedRace.id) return;
+    finishedRaceIdRef.current = finishedRace.id;
+    const winnerName = finishedRace.racers[winnerIndex];
+    setWinner(winnerName);
+    setRace(current => current?.id === finishedRace.id
+      ? { ...current, winnerIndex, phase: 'finished' }
+      : current);
+    setRemainingSeconds(0);
+    onRaceRunningChangeRef.current(false);
+    onWinnerRef.current(winnerName);
+  };
 
   useEffect(() => {
     const handleResize = () => setIsCompactViewport(window.innerWidth < 640);
@@ -393,24 +411,34 @@ function SledRace({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
+  useEffect(() => {
+    if (!isRaceFullView) return;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsRaceFullView(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isRaceFullView]);
+
   useEffect(() => () => onRaceRunningChangeRef.current(false), []);
 
   useEffect(() => {
     if (!race || race.phase !== 'racing') return;
-    const winnerName = race.racers[race.winnerIndex];
-    const finishAt = Date.now() + race.durationMs;
+    const winningDuration = Math.min(...race.durations);
+    const fallbackWinnerIndex = race.durations.indexOf(winningDuration);
+    const finishAt = Date.now() + winningDuration;
     const countdownInterval = window.setInterval(() => {
       const left = Math.max(0, finishAt - Date.now());
       setRemainingSeconds(Math.ceil(left / 1000));
     }, 1000);
     const finishTimeout = window.setTimeout(() => {
-      window.clearInterval(countdownInterval);
-      setRemainingSeconds(0);
-      setWinner(winnerName);
-      setRace(current => current ? { ...current, phase: 'finished' } : current);
-      onRaceRunningChangeRef.current(false);
-      onWinnerRef.current(winnerName);
-    }, race.durationMs);
+      finishRaceRef.current(race, fallbackWinnerIndex);
+    }, winningDuration + 350);
     return () => {
       window.clearInterval(countdownInterval);
       window.clearTimeout(finishTimeout);
@@ -419,29 +447,33 @@ function SledRace({
 
   function startRace() {
     if (entries.length < 2 || race?.phase === 'racing') return;
-    const winnerIndex = Math.floor(Math.random() * entries.length);
     const durationMs = durationSeconds * 1000;
+    const raceId = ++raceIdRef.current;
     onRaceRunningChangeRef.current(true);
     setWinner('');
-    setRemainingSeconds(durationSeconds);
+    finishedRaceIdRef.current = null;
+    const durations = entries.map(() => durationMs * (0.88 + Math.random() * 0.24));
+    setRemainingSeconds(Math.ceil(Math.min(...durations) / 1000));
     setRace({
+      id: raceId,
       racers: [...entries],
-      winnerIndex,
+      winnerIndex: null,
       durationMs,
       phase: 'racing',
-      durations: entries.map((_, index) => index === winnerIndex ? durationMs : durationMs * (1.15 + Math.random() * 0.32)),
+      durations,
     });
   }
 
   const raceEntries = race?.racers || entries;
   const racerColumns = isCompactViewport ? 2 : 3;
-  const racerRowPitch = isCompactViewport ? 17 : 25;
+  const racerRowPitch = isCompactViewport ? 25 : 34;
+  const racerColumnStagger = isCompactViewport ? 11 : 12;
   const racerRowCount = Math.ceil(raceEntries.length / racerColumns);
-  const raceSceneHeight = Math.max(360, 76 + racerRowCount * racerRowPitch);
-  const raceFinishPosition = isCompactViewport ? '78%' : '62%';
+  const raceSceneHeight = Math.max(360, 117 + Math.max(0, racerRowCount - 1) * racerRowPitch + (racerColumns - 1) * racerColumnStagger);
+  const raceFinishPosition = isCompactViewport ? '68%' : '56%';
 
   return (
-    <div className="sled-race-card min-w-0 w-full flex flex-col gap-4">
+    <div className={`sled-race-card min-w-0 w-full flex flex-col gap-4${isRaceFullView ? ' is-full-view' : ''}`}>
       <div className="sled-race-heading">
         <div className="min-w-0">
           <h2 className="font-bold text-primary">Sled race</h2>
@@ -465,9 +497,14 @@ function SledRace({
         <p className="sled-race-countdown" aria-live="polite">
           {race?.phase === 'racing' ? `Racing · ${remainingSeconds}s left` : race?.phase === 'finished' ? 'Race finished' : 'Ready at the starting line'}
         </p>
-        <button type="button" className="btn-primary" onClick={startRace} disabled={entries.length < 2 || race?.phase === 'racing'}>
-          {race?.phase === 'racing' ? 'Race in progress…' : race?.phase === 'finished' ? 'Race again' : 'Start race'}
-        </button>
+        <div className="sled-race-toolbar__actions">
+          <button type="button" className="btn-secondary" onClick={() => setIsRaceFullView(value => !value)}>
+            {isRaceFullView ? 'Exit full screen' : 'View race full screen'}
+          </button>
+          <button type="button" className="btn-primary" onClick={startRace} disabled={entries.length < 2 || race?.phase === 'racing'}>
+            {race?.phase === 'racing' ? 'Race in progress…' : race?.phase === 'finished' ? 'Race again' : 'Start race'}
+          </button>
+        </div>
       </div>
 
       {winner && <div className="sled-race-winner" role="status" aria-live="polite"><span className="sled-race-winner__flag" aria-hidden="true">🏁</span><span className="sled-race-winner__copy"><small>THE WINNER IS</small><strong>{winner}</strong></span><span className="sled-race-winner__trophy" aria-hidden="true">🏆</span></div>}
@@ -498,48 +535,32 @@ function SledRace({
             <small>{(race?.racers || entries).length} sleds</small>
           </div>
           <div className="sled-race-finish" role="img" aria-label="Finish line"><span>FINISH</span></div>
-          <div className="sled-race-runners" aria-hidden="true">
-            {raceEntries.map((_, index) => {
+          <div className="sled-race-runners">
+            {raceEntries.map((entry, index) => {
               const column = index % racerColumns;
               const row = Math.floor(index / racerColumns);
-              const startColumnSpacing = isCompactViewport ? 34 : 17;
               const isWinner = Boolean(winner && race?.winnerIndex === index);
 
               return (
-                <span
-                  key={`runner-${index}`}
+                <div
+                  key={`runner-${race?.id ?? 'ready'}-${index}`}
                   className={`sled-racer-runner${race ? ' is-racing' : ''}${race?.phase === 'finished' ? ' is-finished' : ''}${isWinner ? ' is-winner' : ''}`}
+                  aria-label={`${entry}${isWinner ? ', race winner' : ''}`}
+                  onAnimationEnd={event => {
+                    if (event.target !== event.currentTarget || event.animationName !== 'sled-race-run' || !race || race.phase !== 'racing') return;
+                    finishRaceRef.current(race, index);
+                  }}
                   style={{
-                    left: `${2 + column * startColumnSpacing}%`,
-                    top: `${44 + row * racerRowPitch}px`,
+                    left: `${1.5 + column * (isCompactViewport ? 22 : 13) + (row % 2 ? 2 : 0)}%`,
+                    top: `${45 + row * racerRowPitch + column * racerColumnStagger}px`,
                     ...(race ? {
                       animationDuration: `${race.durations[index]}ms`,
                       animationPlayState: race.phase === 'finished' ? 'paused' as const : 'running' as const,
                     } : {}),
                   }}
                 >
+                  <span className="sled-race-name-tag" title={entry}>{entry}{isWinner && <strong>★</strong>}</span>
                   <SledIllustration />
-                </span>
-              );
-            })}
-          </div>
-          <div
-            className="sled-race-contestants"
-            style={{
-              width: isCompactViewport ? '70%' : '51%',
-              gridTemplateColumns: `repeat(${racerColumns}, minmax(0, 1fr))`,
-              gridAutoRows: `${racerRowPitch}px`,
-            }}
-          >
-            {raceEntries.map((entry, index) => {
-              const isWinner = Boolean(winner && race?.winnerIndex === index);
-
-              return (
-                <div className={`sled-race-contestant${isWinner ? ' is-winner' : ''}`} key={`${entry}-${index}`}>
-                  <span className="sled-race-name-tag" title={entry}>
-                    {entry}
-                    {isWinner && <strong>★</strong>}
-                  </span>
                 </div>
               );
             })}
